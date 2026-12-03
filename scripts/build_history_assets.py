@@ -166,6 +166,11 @@ def main():
     parser.add_argument("--skip-portraits", action="store_true")
     parser.add_argument("--index-only", action="store_true")
     args = parser.parse_args()
+    published = DATA / "references.json"
+    if published.exists() and read(published).get("version") == 2:
+        if not args.index_only and not args.skip_portraits:
+            portraits()
+        raise SystemExit("Reviewed PDF catalog active. Use stage_opinions.py and publish_pdf_review.py for opinion updates.")
     ok = args.index_only or args.skip_portraits or portraits()
     docs, by_cite = documents()
     print(f"{len(docs):,} canonical PDF links eligible for extraction.", flush=True)

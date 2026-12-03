@@ -70,7 +70,14 @@ function textView(panel,payload) {
             if(len)add(body,"mark",page.slice(pos,pos+len));
             offset=pos+len;
         }
-        if(!page)body.append("No extractable text on this page. Check the PDF.");
+        if(payload.reviewed_pages?.includes(current)||payload.page_notes?.[current]) {
+            const note=payload.page_notes?.[current]||"The transcription on this page was edited after comparison with the source.";
+            const detail=add(body,"p",note+" ");
+            add(detail,"a","View this page in the official PDF",payload.source+"#page="+current);
+        } else if(page.trim().length<30) {
+            const detail=add(body,"p",page.trim()?"Little text was extracted from this page. ":"This page has no extracted text. ");
+            add(detail,"a","View this page in the official PDF",payload.source+"#page="+current);
+        }
         params.set("sheet",current);
         if(input.value)params.set("find",input.value);else params.delete("find");
         history.replaceState(null,"","?"+params);
@@ -103,7 +110,9 @@ async function start() {
     if(doc.record)add(get("control"),"a","GovInfo record ↗",doc.record);
     out.append(Atlas.actions("Opinion · "+doc.cite));
     const panel=add(out,"section","");
-    const payload=await read("catalog/data/opinions/"+id+".json").catch(()=>null);
+    const graph=await readDocumentIndex().catch(()=>null);
+    const held=graph?.held?.includes(id);
+    const payload=graph&&!held?await read("catalog/data/"+readerTextPath(graph,id)+".json").catch(()=>null):null;
     const available=payload?.case===id && payload.source===doc.pdf && payload.pages?.length;
     function show(pdf) {
         panel.replaceChildren();
@@ -112,10 +121,12 @@ async function start() {
             change.onclick=()=>{if(pdf)params.delete("pdf");else params.set("pdf","1");history.replaceState(null,"","?"+params);show(!pdf);};
         }
         if(!pdf && available) {
-            add(panel,"p","Machine-extracted U.S. Reports document, including any syllabus and separate opinions. Verify wording and page numbers against the official PDF.");
+            add(panel,"p","Machine-extracted U.S. Reports document. A scan can include the syllabus, separate opinions, or material from an adjacent case. Verify quotations and printed page numbers against the official PDF.");
             textView(panel,payload);
         } else {
-            add(panel,"p",(available?"":"Searchable text is not yet indexed for this document. ")+"If the viewer is blocked, open the official PDF above.");
+            const notice=held?"The extracted text is held for review. The PDF linked in the Atlas record is available below. ":
+                available?"":"Searchable text is not yet indexed for this document. ";
+            add(panel,"p",notice+"If the viewer is blocked, open the official PDF above.");
             const frame=add(panel,"iframe","");frame.title="Official U.S. Reports PDF";
             frame.src=doc.pdf+"#page="+Math.max(1,parseInt(params.get("sheet"),10)||1);
         }

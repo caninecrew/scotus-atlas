@@ -23,6 +23,27 @@ const reviewedLinks = [
     ["2014-070","2002-083","Discusses liberty in intimate relationships","Obergefell, opinion of the Court, parts II and III"]
 ];
 
+let documentIndexRequest;
+function readDocumentIndex() {
+    if(!documentIndexRequest)documentIndexRequest=fetch("catalog/data/references.json?pdfReview=2").then(response=>{
+        if(!response.ok)throw Error("Document index unavailable");
+        return response.json();
+    });
+    return documentIndexRequest;
+}
+
+function readerTextPath(graph,id) {
+    return (graph?.reviewed_text_ids?.includes(id)?"reviewed-opinions/":"opinions/")+id;
+}
+
+async function documentReferences(graph,id,read) {
+    if(graph?.version!==2)return graph?.neighbors?.[id]||[];
+    const term=id.slice(0,4);
+    if(!graph.terms.includes(term))return [];
+    const shard=await read("reviewed-references/"+term);
+    return shard[id]||[];
+}
+
 async function citationNetwork(parent,id) {
     const box=document.createElement("section");
     box.className="network";
@@ -41,29 +62,37 @@ async function citationNetwork(parent,id) {
             if(!response.ok)throw new Error("Missing "+path);
             return response.json();
         };
-        const [index,graph]=await Promise.all([read("index"),read("references").catch(()=>null)]);
+        const [index,graph]=await Promise.all([read("index"),readDocumentIndex().catch(()=>null)]);
         const cases=new Map(index.map(c=>[c[0],c]));
         const links=reviewedLinks.filter(([a,b])=>a===id||b===id);
         const seen=new Set(links.map(([a,b])=>a+"/"+b));
-        for(const pair of graph?.neighbors?.[id]||[]) {
-            const [a,b,page,cite]=pair;
-            if((a===id||b===id)&&!seen.has(a+"/"+b))links.push([a,b,"Possible citation · automatic match",cite+" · PDF page "+page,page]);
+        for(const pair of await documentReferences(graph,id,read)) {
+            const [a,b,page,cite,method,witness,from,to]=pair;
+            if((a!==id&&b!==id)||seen.has(a+"/"+b))continue;
+            const description=graph.version!==2?"Possible citation · automatic match":method==="cap"?
+                "Reporter citation corroborated by Harvard’s Caselaw Access Project":"Case name and citation found in the report";
+            links.push([a,b,description,cite+" · PDF page "+page,page,witness,from,to]);
         }
         note.textContent=(links.length?"":"No links in the current index. ")+
-            "Coverage is partial. Editorial descriptions are reviewed individually. Automatic matches may occur in a syllabus or separate opinion and do not establish legal treatment."+
+            (graph?.version===2 ? "Page references identify case citations in the reported document. A reference may appear in the syllabus, a separate opinion, or other material." :
+            "Coverage is partial. Editorial descriptions are reviewed individually. Automatic matches may occur in a syllabus or separate opinion and do not establish legal treatment.")+
             (graph?" Searchable documents indexed: "+graph.documents.toLocaleString("en-US")+".":" The document index is unavailable.");
         for(const outgoing of [true,false]) {
             const rows=links.filter(([a,b])=>(outgoing?a:b)===id && cases.has(outgoing?b:a));
             if(!rows.length)continue;
-            add(box,"h3",(outgoing?"Cites":"Cited by")+" · "+rows.length);
+            add(box,"h3",(outgoing?"References in this report":"Reports referencing this case")+" · "+rows.length);
             const list=add(box,"ul","");
-            for(const [a,b,description,locator,page] of rows) {
+            for(const [a,b,description,locator,page,witness,from,to] of rows) {
                 const other=cases.get(outgoing?b:a), li=add(list,"li","");
                 add(li,"a",(other[1]||other[0])+" · "+(other[4][0]||other[0]),"index.html?case="+other[0]);
                 const small=add(li,"small",description+" · ");
                 const url=page?"reader.html?case="+a+"&sheet="+page:
                     a==="2002-083"?"https://supreme.justia.com/cases/federal/us/539/558/":"reader.html?case="+a;
                 add(small,"a",locator,url);
+                if(witness){
+                    small.append(" · ");
+                    add(small,"a","Harvard record "+from+" → "+to,witness);
+                }
             }
         }
     } catch {note.textContent="The citation index could not be loaded.";}
