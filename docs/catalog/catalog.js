@@ -216,20 +216,96 @@ function resultFor(id, group, entry) {
     return url ? link("Read the ruling", url) : null;
 }
 
-function renderGroup(parent, group, entry, names, id, note) {
+function copyButton(label, value) {
+    const button = element("button", label);
+    button.type = "button";
+    button.setAttribute("aria-live", "polite");
+    let reset;
+    button.addEventListener("click", async () => {
+        const text = value();
+        try {
+            await navigator.clipboard.writeText(text);
+            button.textContent = "Copied";
+            clearTimeout(reset);
+            reset = setTimeout(() => { button.textContent = label; }, 1800);
+        } catch {
+            window.prompt(label, text);
+        }
+    });
+    return button;
+}
+
+// Only use a same-day combined opinion's short caption when both parties
+// can be located on their respective sides of the full SCDB caption.
+function shortCaption(entry) {
+    const captions = new Set((entry.opinions || [])
+        .filter(([kind, , , date, name]) => kind === "010combined" && date && date === entry.date && name)
+        .map(row => row[4]));
+    if (captions.size !== 1 || !entry.name) return;
+    const [caption] = captions;
+    const sides = text => normalize(text).split(/ (?:v|versus) /);
+    const full = sides(entry.name), short = sides(caption);
+    if (short.length === 2 && full.length === 2 && caption.length < entry.name.length &&
+        short.every((part, i) => part && (" " + full[i] + " ").includes(" " + part + " "))) return caption;
+}
+
+function caseHeader(id, entry, group) {
+    const title = byId("title");
+    const short = shortCaption(entry);
+    const cite = entry.citation;
+    const pdf = entry.official.find(o => o.pdf && o.cite && o.cite === cite);
+    title.classList.add("record-title");
+    if (short) title.textContent = short;
+    const meta = element("div", "");
+    meta.className = "case-meta";
+    for (const part of [cite, id.slice(0, 4) + " term", group.chief && group.chief + " Court",
+        entry.date && "Decided " + displayDate(entry.date)].filter(Boolean)) meta.append(element("span", part));
+    title.before(meta);
+    const actions = element("div", "");
+    actions.className = "case-actions";
+    if (pdf) actions.append(link("Read official PDF ↗", pdf.pdf));
+    if (cite && entry.name?.trim()) actions.append(copyButton("Copy citation", () => {
+        const year = entry.date?.match(/^\d{4}/)?.[0];
+        return title.textContent + ", " + cite + (year ? " (" + year + ")" : "");
+    }));
+    actions.append(copyButton("Copy link", () => {
+        const url = new URL(location.href);
+        url.search = new URLSearchParams({case: id});
+        url.hash = "";
+        if (params.has("record")) url.searchParams.set("record", params.get("record"));
+        return url.href;
+    }));
+    title.after(actions);
+    if (short) {
+        const caption = element("p", entry.name);
+        caption.className = "case-caption";
+        title.after(caption);
+    }
+}
+
+function renderGroup(parent, group, entry, names, id) {
     const summary = ruling(id, group.docket);
-    note.hidden = group.caseDispositionUnusual !== "1";
-    note.textContent = note.hidden ? "" : [
-        "SCDB marks this result as outside its standard categories.",
-        outcomes[group.caseDisposition] && "Closest category in SCDB — " + outcomes[group.caseDisposition] + "."
-    ].filter(Boolean).join(" ");
+    const unusual = group.caseDispositionUnusual === "1";
     parent.replaceChildren();
     const tally = group.majVotes != null && group.minVotes != null
         ? group.majVotes + "–" + group.minVotes : "";
     facts(parent, [
-        [summary || !note.hidden ? "Disposition" : "Disposition (SCDB)", resultFor(id, group, entry)], ["Vote", tally],
-        ["Opinion or judgment by", group.writer], ["Issue area", areas[group.issueArea]]
+        [summary || unusual ? "Disposition" : "Disposition (SCDB)", resultFor(id, group, entry)],
+        ["Opinion or judgment by", group.writer], ["Issue area", areas[group.issueArea]], ["Vote", tally]
     ], "verdict");
+    if (tally && group.voteUnclear !== "1" && +group.majVotes + +group.minVotes <= 12) {
+        const dots = element("span", "");
+        dots.className = "vote-dots";
+        dots.setAttribute("aria-hidden", "true");
+        for (let i = 0; i < +group.majVotes + +group.minVotes; i++) {
+            const dot = document.createElement("i");
+            if (i >= +group.majVotes) dot.className = "minority";
+            dots.append(dot);
+        }
+        parent.querySelector(".verdict div:last-child dd").append(dots);
+    }
+    if (unusual) parent.append(element("p", "SCDB flags an unusual disposition." +
+        (outcomes[group.caseDisposition] ? " The closest SCDB category is “" + outcomes[group.caseDisposition] + ".”" : "")));
     if (group.voteUnclear === "1") parent.append(element("p", "SCDB flags uncertainty in the vote."));
     if (summary) {
         const block = section(parent, "What the Court decided");
@@ -250,24 +326,27 @@ function renderGroup(parent, group, entry, names, id, note) {
     ], "history");
     if (!history.querySelector("dl")) history.remove();
     const votes = (group.votes || []).filter(([, code]) => code);
-    if (votes.length) {
-        const panel = section(columns, "How the justices voted");
+    const panel = section(columns, "How the justices voted");
+    if (!votes.length) panel.append(element("p", "Individual votes are unavailable for this record."));
+    const order = ["1", "3", "4", "5", "8", "2", "6", "7"];
+    for (const vote of new Set([...order, ...votes.map(row => row[1])])) {
+        const members = votes.filter(row => row[1] === vote);
+        if (!members.length) continue;
+        const heading = element("h3", ballots[vote] || "Vote unavailable");
+        heading.dataset.vote = vote;
+        heading.append(element("span", members.length));
         const list = document.createElement("ul");
         list.className = "ballots";
-        const order = ["1", "3", "4", "5", "8", "2", "6", "7"];
-        votes.sort((a, b) => order.indexOf(a[1]) - order.indexOf(b[1]));
-        for (const [code, vote] of votes) {
+        for (const [code] of members) {
             const item = document.createElement("li");
-            item.dataset.vote = vote;
             const profile = "justices.html?id=" + encodeURIComponent(code) + "&term=" + id.slice(0, 4);
-            item.append(names[code] ? link(names[code], profile) : element("span", "Justice " + code),
-                element("small", ballots[vote] || "Vote unavailable"));
+            item.append(names[code] ? link(names[code], profile) : element("span", "Justice " + code));
             list.append(item);
         }
-        panel.append(list);
-        if (votes.length < group.votes.length) {
-            panel.append(element("small", "Only justices with recorded votes are shown."));
-        }
+        panel.append(heading, list);
+    }
+    if (votes.length && votes.length < group.votes.length) {
+        panel.append(element("small", "Only justices with recorded votes are shown."));
     }
     const refs = [entry.citation, group.sctCite, group.ledCite, group.lexisCite].filter(Boolean);
     if (refs.length) facts(parent, [["Citations", refs.join(" · ")]], "references");
@@ -275,13 +354,15 @@ function renderGroup(parent, group, entry, names, id, note) {
 
 function renderDetails(article, id, entry, data) {
     const groups = entry.groups?.length ? entry.groups : [{}];
-    const meta = element("p", [entry.citation || entry.official[0]?.cite, id.slice(0, 4) + " term",
-        groups[0].chief && groups[0].chief + " Court", displayDate(entry.date)].filter(Boolean).join("  ·  "));
-    meta.className = "reader-subtitle";
-    byId("title").after(meta);
-    byId("title").classList.add("record-title");
     const content = document.createElement("div");
-    const note = document.createElement("p");
+    const selected = groups.find(g => g.ref && g.ref === params.get("record"));
+    const current = selected || groups[0];
+    caseHeader(id, entry, current);
+    const warning = element("p", "The requested record is unavailable. Showing the first record for this case.");
+    if (params.has("record") && !selected) {
+        article.append(warning);
+        params.delete("record");
+    }
     if (groups.length > 1) {
         const label = element("label", "Docket, issue and vote record");
         label.className = "record-choice";
@@ -289,15 +370,26 @@ function renderDetails(article, id, entry, data) {
         select.className = "form-select";
         groups.forEach((g, i) => select.add(new Option([g.docket && "No. " + g.docket,
             areas[g.issueArea], g.ref].filter(Boolean).join(" · "), i)));
-        select.addEventListener("change", () => renderGroup(content, groups[select.value], entry, data.justices, id, note));
+        select.value = groups.indexOf(current);
+        select.addEventListener("change", () => {
+            warning.remove();
+            const group = groups[select.value];
+            if (group.ref) params.set("record", group.ref);
+            else params.delete("record");
+            history.replaceState(null, "", "?" + params);
+            renderGroup(content, group, entry, data.justices, id);
+        });
         label.append(select);
         article.append(label);
     }
     article.append(content);
-    renderGroup(content, groups[0], entry, data.justices, id, note);
+    renderGroup(content, current, entry, data.justices, id);
+    const resources = element("div", "");
+    resources.className = "case-resources";
+    article.append(resources);
     const guides = {"2017-021": "carpenter-v-united-states", "2013-065": "riley-v-california"};
     if (entry.official.length || entry.opinions?.length || guides[id]) {
-        const docs = section(article, "Opinions and documents");
+        const docs = section(resources, "Opinions and documents");
         if (guides[id]) docs.append(link("Read the case overview", "cases/" + guides[id] + ".html"));
         for (const o of entry.official) {
             const line = document.createElement("p");
@@ -322,8 +414,11 @@ function renderDetails(article, id, entry, data) {
             docs.append(line);
         }
     }
+    if (!resources.children.length) {
+        section(resources, "Opinions and documents").append(element("p", "No opinion or document is linked to this case yet."));
+    }
     if (entry.sessions?.length) {
-        const sessions = section(article, "Oral argument sessions");
+        const sessions = section(resources, "Oral argument sessions");
         for (const [date, label, url] of entry.sessions) {
             const line = element("p", label || displayDate(date) || "Argument session");
             if (url) line.append(" · ", link("Open on Oyez", url));
@@ -331,7 +426,7 @@ function renderDetails(article, id, entry, data) {
         }
     }
     if (entry.briefCount) {
-        const briefs = section(article, "Amicus briefs");
+        const briefs = section(resources, "Amicus briefs");
         briefs.append(element("p", entry.briefCount + " matched " +
             (entry.briefCount === 1 ? "record" : "records") + " in the UC Merced Amici Space dataset."));
     }
@@ -343,13 +438,14 @@ function renderDetails(article, id, entry, data) {
     info.append(element("p", "Justice names from the Federal Judicial Center. Vote categories follow SCDB and may simplify split opinions."));
     if (entry.sessions?.length) info.append(link("Argument records via ConvoKit", "https://convokit.cornell.edu/documentation/supreme.html"));
     if (entry.briefCount) info.append(" ", link("Amici Space", "https://amicispace.ucmerced.edu/data"));
-    info.append(note);
+
     article.append(info);
 }
 
 async function readCase(id) {
     const results = new URLSearchParams(params);
     results.delete("case");
+    results.delete("record");
     if (results.size) {
         byId("back").href = "?" + results;
         byId("back").textContent = "← Back to results";
