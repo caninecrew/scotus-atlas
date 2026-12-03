@@ -33,62 +33,102 @@ function normalize(value) {
 
 async function browse() {
     const cases = (await loadJson("index")).map(([id, name, date, docket, citations]) => ({
-        id, name, date, docket, citations, term: id.slice(0, 4),
+        id, name, date, docket, citations, term: id.slice(0, 4), year: date?.slice(0, 4),
         search: normalize([id, name, date, docket, ...citations].join(" "))
     }));
-    const q = byId("q");
-    const term = byId("term");
-    for (const year of [...new Set(cases.map(c => c.term))].sort().reverse()) {
-        term.add(new Option(year, year));
+    const q = byId("q"), term = byId("term"), year = byId("year"), sort = byId("sort");
+    const number = n => n.toLocaleString("en-US");
+    const years = [...new Set(cases.map(c => c.year).filter(Boolean))].sort().reverse();
+    const terms = [...new Set(cases.map(c => c.term))].sort().reverse();
+    for (const [control, values] of [[term, terms], [year, years]]) {
+        for (const value of values) control.add(new Option(value, value));
+    }
+    for (const control of [term, year, sort]) {
+        control.value = params.get(control.id) || "";
+        if (control.selectedIndex < 0) control.selectedIndex = 0;
     }
     q.value = params.get("q") || "";
-    term.value = params.get("term") || "";
+    byId("scope").textContent = number(cases.length) + " Supreme Court cases · " + years.at(-1) + "–" + years[0];
     let page = Math.floor(Number(params.get("page"))) || 1;
+    const collator = new Intl.Collator("en-US", {sensitivity: "base", numeric: true});
+    const byName = [...cases].sort((a, b) => collator.compare(a.name || a.id, b.name || b.id));
+    const oldest = [...cases].sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
+    const shortDate = new Intl.DateTimeFormat("en-US", {month: "short", day: "numeric", year: "numeric", timeZone: "UTC"});
     function render() {
-        const words = normalize(q.value).split(" ").filter(Boolean);
-        const hits = cases.filter(c => (!term.value || c.term === term.value)
-            && words.every(word => c.search.includes(word)));
+        const query = normalize(q.value).replace(/\bu s\b/g, "us");
+        const words = query.split(" ").filter(Boolean);
+        const caseId = /^(?:scdb\s+)?(\d{4}-\d+)$/i.exec(q.value.trim())?.[1];
+        const reporter = /^\d+ us \d+$/.test(query);
+        const ordered = sort.value === "name" ? byName : sort.value === "oldest" ? oldest : cases;
+        const hits = ordered.filter(c => (!term.value || c.term === term.value)
+            && (!year.value || c.year === year.value)
+            && (caseId ? c.id === caseId : reporter ? c.citations.some(value => normalize(value) === query)
+                : words.every(word => c.search.includes(word))));
         const pages = Math.ceil(hits.length / pageSize) || 1;
         page = Math.min(pages, Math.max(1, page));
         const start = (page - 1) * pageSize;
         const visible = hits.slice(start, start + pageSize);
+        const state = new URLSearchParams();
+        for (const field of [q, term, year, sort]) {
+            if (field.value && !(field === sort && field.value === "newest")) state.set(field.id, field.value);
+        }
+        if (page > 1) state.set("page", page);
+        const suffix = state.size ? "&" + state : "";
         const rows = document.createDocumentFragment();
         for (const c of visible) {
             const item = document.createElement("li");
-            item.append(link(caseTitle(c.name, c.id), "?case=" + encodeURIComponent(c.id)));
-            item.append(element("small", [c.date, ...c.citations, "SCDB " + c.id].filter(Boolean).join(" · ")));
+            const anchor = link("", "?case=" + encodeURIComponent(c.id) + suffix);
+            const main = element("span", caseTitle(c.name, c.id));
+            main.className = "caption";
+            const docket = c.docket && "No. " + c.docket;
+            main.append(element("small", [c.citations.length ? docket : "", c.term + " term", "SCDB " + c.id].filter(Boolean).join("   ·   ")));
+            const cite = element("span", c.citations.join(" · ") || docket || "—");
+            cite.className = "cite";
+            const date = new Date(c.date + "T00:00:00Z");
+            const decided = element("span", isNaN(date) ? c.date || "—" : shortDate.format(date));
+            const arrow = element("span", "→");
+            arrow.setAttribute("aria-hidden", "true");
+            anchor.append(main, cite, decided, arrow);
+            item.append(anchor);
             rows.append(item);
         }
         byId("rows").replaceChildren(rows);
-        byId("count").textContent = hits.length
-            ? (start + 1).toLocaleString() + "–" + (start + visible.length).toLocaleString()
-                + " of " + hits.length.toLocaleString() + " cases"
-            : "No cases match. Try another name, citation, or term.";
+        byId("count").textContent = (hits.length ? number(start + 1) + "–" + number(start + visible.length) + " of " : "")
+            + number(hits.length) + (hits.length === 1 ? " case" : " cases");
+        byId("empty").hidden = !!hits.length;
+        document.querySelector(".columns").hidden = !hits.length;
         byId("prev").disabled = page === 1;
         byId("next").disabled = page === pages;
-        const state = new URLSearchParams();
-        if (q.value) state.set("q", q.value);
-        if (term.value) state.set("term", term.value);
-        if (page > 1) state.set("page", page);
+        byId("page").value = page;
+        byId("page").max = pages;
+        byId("pages").textContent = "of " + number(pages);
+        byId("pager").hidden = pages === 1;
+        byId("clear").disabled = !state.size;
         history.replaceState(null, "", location.pathname + (state.size ? "?" + state : ""));
     }
     function resetPage() { page = 1; render(); }
-    function changePage(amount) {
-        page += amount;
+    function changePage(target) {
+        page = target;
         render();
-        byId("rows").querySelector("a")?.focus();
+        byId("count").focus({preventScroll: true});
+        byId("count").scrollIntoView({block: "start"});
     }
     q.addEventListener("input", resetPage);
-    term.addEventListener("change", resetPage);
-    byId("filters").addEventListener("submit", event => { event.preventDefault(); resetPage(); });
+    for (const field of [term, year, sort]) field.addEventListener("change", resetPage);
+    byId("filters").addEventListener("submit", event => { event.preventDefault(); changePage(1); });
     byId("filters").addEventListener("reset", event => {
         event.preventDefault();
-        q.value = ""; term.value = ""; resetPage(); q.focus();
+        q.value = ""; term.value = ""; year.value = ""; sort.value = "newest";
+        resetPage(); q.focus();
     });
-    byId("prev").addEventListener("click", () => changePage(-1));
-    byId("next").addEventListener("click", () => changePage(1));
+    byId("prev").addEventListener("click", () => changePage(page - 1));
+    byId("next").addEventListener("click", () => changePage(page + 1));
+    byId("jump").addEventListener("submit", event => {
+        event.preventDefault();
+        changePage(byId("page").valueAsNumber);
+    });
     render();
-    byId("browse").hidden = false;
+    for (const id of ["scope", "filters", "browse"]) byId(id).hidden = false;
     byId("status").hidden = true;
 }
 
@@ -307,6 +347,12 @@ function renderDetails(article, id, entry, data) {
 }
 
 async function readCase(id) {
+    const results = new URLSearchParams(params);
+    results.delete("case");
+    if (results.size) {
+        byId("back").href = "?" + results;
+        byId("back").textContent = "← Back to results";
+    }
     byId("back").hidden = false;
     byId("title").textContent = "Case record";
     let entry;

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 302" fill="none" stroke="#738a79" stroke-width="1.2">
+  <defs>
+    <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse">
+      <path d="M0 5 5 0" stroke-width=".7"/>
+    </pattern>
+    <g id="column" fill="#f3f2e9">
+      <path d="M-12 119h24v5h-24zM-10 124h20l-3 11H-7zM-7 135H7l2 125H-9zM-10 260h20v4h-20zM-13 264h26v5h-26z"/>
+      <path d="M-5 137l-1 121m4-121v121m4-121v121m3-121 1 121M-8 131H8m-16-4 4 4 4-4 4 4 4-4"/>
+    </g>
+  </defs>
+  <g opacity=".53">
+    <path d="M0 297h500M9 290h482M18 283h464M28 276h444M38 269h424"/>
+    <path d="M66 119h368v150H66z" fill="url(#hatch)"/>
+    <path d="M40 90 250 18l210 72v6H40zM40 96h420v5H40zM47 101h406v13H47zM42 114h416v5H42z"/>
+    <path d="M40 96 250 24l210 72M72 90l178-60 178 60zM100 85l150-50 150 50z" />
+    <path d="M51 98h398" stroke-dasharray="2 4" stroke-width="3"/>
+    <text x="250" y="111" stroke="none" fill="#526b58" font-family="Georgia,serif" font-size="9" letter-spacing="4" text-anchor="middle">EQUAL JUSTICE UNDER LAW</text>
+    <use href="#column" x="66"/><use href="#column" x="118"/><use href="#column" x="170"/><use href="#column" x="222"/>
+    <use href="#column" x="278"/><use href="#column" x="330"/><use href="#column" x="382"/><use href="#column" x="434"/>
+  </g>
+</svg>

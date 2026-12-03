@@ -8,8 +8,8 @@
     <title>Case library · SCOTUS Atlas</title>
     <link rel="stylesheet" href="assets/tabler/tabler.min.css">
     <link rel="stylesheet" href="assets/atlas.css">
-    <link rel="stylesheet" href="catalog/catalog.css?v=3">
-    <script defer src="catalog/catalog.js?v=4"></script>
+    <link rel="stylesheet" href="catalog/catalog.css?v=5">
+    <script defer src="catalog/catalog.js?v=5"></script>
 </head>
 <body>
     <a class="skip-link" href="#content">Skip to content</a>
@@ -27,19 +27,44 @@
           <div class="reader-masthead"><div class="container-xl">
             <a id="back" class="back-link" href="./" hidden>← All cases</a>
             <h1 id="title">Case library</h1>
+            <p id="scope" hidden></p>
+            <form id="filters" role="search" hidden>
+              <div class="query">
+                <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+                <input type="search" id="q" aria-label="Search by case name, citation, docket number, or SCDB ID" placeholder="Name, citation, or ID">
+                <button type="submit">Search</button>
+              </div>
+              <div class="facets">
+                <label>Court term<select class="form-select" id="term"><option value="">All terms</option></select></label>
+                <label>Decision year<select class="form-select" id="year"><option value="">All years</option></select></label>
+                <button type="reset" id="clear">Clear all</button>
+              </div>
+            </form>
           </div></div>
           <div class="container-xl reader-body">
             <noscript>Enable JavaScript to search or read the case catalog.</noscript>
             <p id="status" role="status">Loading case records…</p>
             <section id="browse" hidden>
-              <form class="catalog-tools" id="filters" role="search">
-                <label>Search cases<input class="form-control" type="search" id="q" placeholder="Name, citation, docket, or SCDB ID"></label>
-                <label>Court term<select class="form-select" id="term"><option value="">All terms</option></select></label>
-                <button class="btn" type="reset">Clear</button>
-              </form>
-              <p id="count" aria-live="polite"></p>
+              <div class="result-tools">
+                <p id="count" role="status" tabindex="-1"></p>
+                <label>Sort by<select id="sort" class="form-select" form="filters">
+                  <option value="newest">Newest first</option>
+                  <option value="oldest">Oldest first</option>
+                  <option value="name">Case name A–Z</option>
+                </select></label>
+              </div>
+              <div class="columns" aria-hidden="true"><span>Case name</span><span>Citation or docket</span><span>Decided</span></div>
               <ul class="case-rows" id="rows"></ul>
-              <nav class="pager" aria-label="Result pages"><button class="btn" id="prev">Previous</button><button class="btn" id="next">Next</button></nav>
+              <div id="empty" hidden>
+                <h2>No matching cases</h2>
+                <p>Try fewer words or remove a filter. A Court term can span two calendar years.</p>
+                <button type="reset" form="filters">Clear search and filters</button>
+              </div>
+              <nav id="pager" aria-label="Result pages">
+                <button class="btn" id="prev">Previous</button>
+                <form id="jump"><label>Page <input id="page" type="number" min="1" required></label> <span id="pages"></span> <button type="submit">Go</button></form>
+                <button class="btn" id="next">Next</button>
+              </nav>
             </section>
             <article id="detail" class="case-details" hidden></article>
           </div>
