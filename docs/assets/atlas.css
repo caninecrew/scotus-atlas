@@ -99,3 +99,40 @@ h1 { color: var(--forest); font-size: clamp(47px, 6vw, 72px); line-height: 1.05;
     .case-details dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; align-items: baseline; }
     .case-details dd { margin: 0; }
 }
+
+.case-summary-sources:not(:empty) {
+    max-width: 76ch;
+    margin: 0 0 1.6rem;
+    padding: 0 0 1rem;
+    border-bottom: 1px solid var(--rule);
+    line-height: 1.65;
+}
+.case-summary-sources .official-syllabus, .case-summary-sources .oyez-credit {
+    color: var(--muted);
+    font-size: .88rem;
+}
+.case-summary-sources .official-syllabus a { font-weight: 650; }
+.case-summary-sources a { text-decoration: underline; text-underline-offset: .15em; }
+.case-summary-sources details, #detail .case-summary-sources details {
+    border: 0;
+    margin: .65rem 0 0;
+    padding: 0;
+    color: var(--ink);
+    font-size: inherit;
+}
+.case-summary-sources summary {
+    cursor: pointer;
+    width: fit-content;
+    padding-block: .3rem;
+    color: var(--forest);
+    font-weight: 600;
+}
+.case-summary-sources summary:focus-visible { outline: 3px solid #a76c2e; outline-offset: 3px; }
+.case-summary-sources h3, #detail .case-summary-sources h3 {
+    display: block;
+    margin: 1rem 0 .25rem;
+    padding: 0;
+    border: 0;
+    font: 600 1rem/1.4 system-ui, sans-serif;
+    color: var(--forest);
+}

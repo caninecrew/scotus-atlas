@@ -83,3 +83,20 @@ Case and vote classifications follow the [Supreme Court Database](https://scdb.l
 The layout adapts Tabler’s [Search Results](https://preview.tabler.io/search-results.html) and [Prose](https://preview.tabler.io/prose.html) examples. The compiled stylesheet is from [Tabler 1.8.0](https://www.npmjs.com/package/@tabler/core/v/1.8.0) ([MIT license](docs/assets/tabler/LICENSE)). The Spectral typeface is distributed under the [SIL Open Font License](docs/assets/spectral/LICENSE).
 
 Document previews are derived from the first pages of the official U.S. Reports editions of [Carpenter v. United States](https://www.govinfo.gov/app/details/USREPORTS-585/USREPORTS-585-296) and [Riley v. California](https://www.govinfo.gov/app/details/USREPORTS-573/USREPORTS-573-373).
+
+## Oyez case summaries and official syllabuses
+
+Case pages can display a decision summary from Oyez, credit the original case page and link to the CC BY-NC 4.0 license. An independent link opens the Reporter’s syllabus at its verified page in the GovInfo PDF. A page can have either source or both. Use Oyez text only for noncommercial purposes under [the Oyez license](https://www.oyez.org/license).
+
+On the VM, run these commands from the repository root to refresh the source inputs and rebuild the reader pages. Keep the inputs and review reports outside the checkout.
+
+```sh
+stage="$HOME/atlas-reader-sources"
+mkdir -p "$stage"
+python3 -B scripts/stage_oyez_summaries.py --cache "$stage/oyez-cache" --out "$stage/oyez.jsonl" --review "$stage/oyez-review.jsonl"
+python3 -B scripts/verify_official_syllabuses.py --output "$stage/official.jsonl" --review "$stage/official-review.csv"
+python3 -B scripts/import_reader_sources.py --oyez "$stage/oyez.jsonl" --official "$stage/official.jsonl" --official-review "$stage/official-review.csv" --check --review "$stage/import-review.csv"
+python3 -B scripts/import_reader_sources.py --oyez "$stage/oyez.jsonl" --official "$stage/official.jsonl" --official-review "$stage/official-review.csv" --review "$stage/import-review.csv"
+```
+
+The Oyez staging command resumes with previously downloaded records. Use `--refresh` to check for editorial revisions. The official-link scanner checks published and privately staged extracts against case identity, page headings and available PDF-worker evidence. Review reports identify omitted records. The importer rechecks the evidence against the authoritative SQLite database, stores matched source records in `case_reader_sources`, and exports only display text and links into `docs/catalog/data/case-summaries/`. Rebuild these files from SQLite at any time with `python3 -B scripts/import_reader_sources.py`. Publishing still requires a separate deployment from the VM.
