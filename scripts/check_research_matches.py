@@ -95,16 +95,26 @@ def classify(table, row, idx, anchors):
         if table == "official_opinions":
             candidates.update(idx["docket_id"].get(row["scdb_docket_id"], ()))
     if len(candidates) > 1:
-        return "Multiple", None
+        return "Multiple", None, candidates
     if not candidates:
-        return "No candidate", None
+        return "No candidate", None, candidates
     cid = next(iter(candidates))
     if (cid not in strong or row["proposal_status"] not in REVIEWED_MATCH_TYPES or row["prior_atlas"]
             or proposed != {cid} or (docket_id and staged_dockets != {cid})):
-        return "Review", None
+        return "Review", None, candidates
     if table == "official_opinions" and row["scdb_docket_id"] and idx["docket_id"].get(row["scdb_docket_id"]) != {cid}:
-        return "Review", None
-    return "Matched", cid
+        return "Review", None, candidates
+    return "Matched", cid, candidates
+
+
+def match_records(db, source, table, lookup, pk, idx, anchors):
+    sql = f"""SELECT r.*,m.scdb_case_id AS proposal_id,m.scdb_docket_id AS proposal_docket,
+        m.match_status AS proposal_status,m.atlas_case_id AS prior_atlas
+        FROM stage.{table} r LEFT JOIN stage.case_matches m
+        ON m.source_key=r.source_key AND m.source_record_id=r.{lookup}"""
+    for row in db.execute(sql):
+        result = classify(table, row, idx, anchors) if row["source_key"] == source else ("Review", None, set())
+        yield row[pk], *result
 
 
 def report(atlas, stage):
@@ -124,16 +134,11 @@ def report(atlas, stage):
         print(f"{'Source':<25} {'Total':>10}" + "".join(f"{c:>15}" for c in CATEGORIES), flush=True)
         opinions = {}
         for source, (table, lookup, pk) in TABLES.items():
-            sql = f"""SELECT r.*,m.scdb_case_id AS proposal_id,m.scdb_docket_id AS proposal_docket,
-                m.match_status AS proposal_status,m.atlas_case_id AS prior_atlas
-                FROM stage.{table} r LEFT JOIN stage.case_matches m
-                ON m.source_key=r.source_key AND m.source_record_id=r.{lookup}"""
             counts = Counter()
-            for row in db.execute(sql):
-                status, cid = classify(table, row, idx, anchors) if row["source_key"] == source else ("Review", None)
+            for record_id, status, cid, _ in match_records(db, source, table, lookup, pk, idx, anchors):
                 counts[status] += 1
                 if table == "opinions" and cid is not None:
-                    opinions[row[pk]] = cid
+                    opinions[record_id] = cid
             print(f"{KINDS[table]:<25} {sum(counts.values()):>10,}" +
                   "".join(f"{counts[c]:>15,}" for c in CATEGORIES), flush=True)
         verify_nominations(db)
