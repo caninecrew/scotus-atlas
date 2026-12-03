@@ -27,6 +27,15 @@ CREATE TABLE IF NOT EXISTS case_sources (
     UNIQUE (source_id, case_id)
 );
 
+-- Some legacy records supply case facts but have no justice or vote ID.
+-- Retain all of their original CSV fields, including the missing-value markers.
+CREATE TABLE IF NOT EXISTS scdb_case_only_raw (
+    source_id INTEGER NOT NULL REFERENCES sources,
+    source_case_id TEXT NOT NULL,
+    record_json TEXT NOT NULL,
+    PRIMARY KEY (source_id, source_case_id)
+);
+
 CREATE TABLE IF NOT EXISTS justices (
     justice_id INTEGER PRIMARY KEY,
     scdb_justice_id TEXT NOT NULL UNIQUE,
