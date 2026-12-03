@@ -7,12 +7,14 @@
     <title>Presidents · SCOTUS Atlas</title>
     <link rel="stylesheet" href="assets/tabler/tabler.min.css">
     <link rel="stylesheet" href="assets/atlas.css">
-    <link rel="stylesheet" href="catalog/catalog.css?v=9">
+    <link rel="stylesheet" href="catalog/catalog.css?v=10">
     <link rel="stylesheet" href="catalog/presidents.css?v=2">
     <script defer src="catalog/appointments.js"></script>
     <script defer src="catalog/parties.js?v=1"></script>
     <script defer src="catalog/portraits.js?v=1"></script>
-    <script defer src="catalog/presidents.js?v=3"></script>
+    <link rel="stylesheet" href="catalog/directories.css?v=1">
+    <script defer src="catalog/directories.js?v=1"></script>
+    <script defer src="catalog/presidents.js?v=4"></script>
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to content</a>
@@ -24,7 +26,6 @@
                 <a href="index.html">Cases</a>
                 <a href="justices.html">Justices</a>
                 <a href="presidents.html" aria-current="page">Presidents</a>
-                <a class="nav-source" href="https://www.supremecourt.gov/opinions/USReports.aspx">U.S. Reports ↗</a>
             </nav>
         </div>
     </header>
@@ -37,9 +38,6 @@
                     <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
                     <input id="q" type="search" aria-label="Search presidents or justices" placeholder="Search presidents or justices">
                 </div>
-                <label>Party <select id="party" class="form-select">
-                    <option value="">All parties</option>
-                </select></label>
                 <label>Sort by <select id="sort" class="form-select">
                     <option value="recent">Most recent first</option>
                     <option value="first">Earliest first</option>
@@ -49,8 +47,9 @@
         </div></div>
         <div class="container-xl reader-body">
             <noscript>Enable JavaScript to explore appointments or use the official roster below.</noscript>
+            <div id="directory-filters" role="group" aria-label="Filter presidents"></div>
+            <div id="active-filters" hidden><div id="tokens"></div><button id="reset" type="button">Clear all</button></div>
             <div class="summary"><p role="status" id="total"></p>
-                <button id="reset" type="button" hidden>Clear filters</button>
                 <button id="expand" type="button">Expand all</button>
             </div>
             <div id="list"></div>
@@ -74,8 +73,8 @@
             </section>
         </div>
     </main>
-    <footer class="atlas-footer"><div class="container-xl footer-inner">
-        <span>SCOTUS Atlas</span><a href="https://github.com/caninecrew/scotus-atlas">Project on GitHub ↗</a>
+    <footer class="atlas-footer"><div class="container-xl footer-inner flex-wrap gap-2">
+        <span>SCOTUS Atlas</span><span><a href="https://www.supremecourt.gov/opinions/USReports.aspx">U.S. Reports ↗</a> &nbsp; · &nbsp; <a href="https://github.com/caninecrew/scotus-atlas">Project on GitHub ↗</a></span>
     </div></footer>
 </div>
 </body>

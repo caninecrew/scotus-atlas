@@ -7,12 +7,14 @@
     <title>Justices · SCOTUS Atlas</title>
     <link rel="stylesheet" href="assets/tabler/tabler.min.css">
     <link rel="stylesheet" href="assets/atlas.css">
-    <link rel="stylesheet" href="catalog/catalog.css?v=9">
+    <link rel="stylesheet" href="catalog/catalog.css?v=10">
     <link rel="stylesheet" href="catalog/justices.css?v=2">
     <script defer src="catalog/appointments.js"></script>
     <script defer src="catalog/parties.js?v=1"></script>
     <script defer src="catalog/portraits.js?v=1"></script>
-    <script defer src="catalog/justices.js?v=3"></script>
+    <link rel="stylesheet" href="catalog/directories.css?v=1">
+    <script defer src="catalog/directories.js?v=1"></script>
+    <script defer src="catalog/justices.js?v=4"></script>
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to content</a>
@@ -24,7 +26,6 @@
                 <a href="index.html">Cases</a>
                 <a href="justices.html" aria-current="page">Justices</a>
                 <a href="presidents.html">Presidents</a>
-                <a class="nav-source" href="https://www.supremecourt.gov/opinions/USReports.aspx">U.S. Reports ↗</a>
             </nav>
         </div>
     </header>
@@ -49,9 +50,10 @@
         <div class="container-xl reader-body">
             <noscript>Enable JavaScript to view the directory or open the official roster below.</noscript>
             <section id="directory" aria-label="Justice directory" hidden>
+                <div id="directory-filters" role="group" aria-label="Filter justices"></div>
                 <div id="groups" role="group" aria-label="Filter justices"></div>
+                <div id="active-filters" hidden><div id="tokens"></div><button id="reset" type="button">Clear all</button></div>
                 <p id="message" role="status"></p>
-                <button class="btn" id="reset" hidden>Clear search and filters</button>
                 <div class="headings" aria-hidden="true"><span>Justice</span><span>Appointed by</span><span>Service</span></div>
                 <ul id="people"></ul>
             </section>
@@ -65,13 +67,13 @@
                 <ul id="cases"></ul>
             </article>
             <div class="sources">
-                <p>Service begins with the judicial oath. The Court marks dates shown with † as uncertain. Each justice appears once, even when they served in two roles.</p>
+                <p>Service begins with the judicial oath. The year filter includes anyone who served during that calendar year. Party refers to the appointing president. The state is where the justice was appointed from. The Court marks dates shown with † as uncertain. Each justice appears once, even when they served in two roles.</p>
                 <a href="https://www.supremecourt.gov/about/members_text.aspx">Supreme Court roster ↗</a>
                 · <a href="https://scdb.la.psu.edu/">Supreme Court Database ↗</a>
             </div>
         </div>
     </main>
-    <footer class="atlas-footer"><div class="container-xl footer-inner"><span>SCOTUS Atlas</span><a href="https://github.com/caninecrew/scotus-atlas">Project on GitHub ↗</a></div></footer>
+    <footer class="atlas-footer"><div class="container-xl footer-inner flex-wrap gap-2"><span>SCOTUS Atlas</span><span><a href="https://www.supremecourt.gov/opinions/USReports.aspx">U.S. Reports ↗</a> &nbsp; · &nbsp; <a href="https://github.com/caninecrew/scotus-atlas">Project on GitHub ↗</a></span></div></footer>
 </div>
 </body>
 </html>

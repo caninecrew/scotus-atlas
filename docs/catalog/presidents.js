@@ -3,11 +3,17 @@
 const find = id => document.getElementById(id);
 const search = find("q");
 const order = find("sort");
-const party = find("party");
-for (const [key, label] of presidentialParties) party.add(new Option(label, key));
 const list = find("list");
 const expand = find("expand");
-const params = new URLSearchParams(location.search);
+const decadeOf = start => Math.floor(Number(start.match(/\d{4}/)[0]) / 10) * 10;
+const decades = [...new Set(presidents.flatMap(p => p.seats.map(s => decadeOf(s[2]))))].sort((a,b) => b-a);
+const sync = directoryFilters([
+    ["party", "Political party", "All parties", presidentialParties],
+    ["count", "Total appointments", "Any number", [["0","None"], ["1","One"], ["2-3","2–3"], ["4-5","4–5"], ["6+","6 or more"]]],
+    ["role", "Appointed as", "Both roles", [["chief","Chief Justice"], ["associate","Associate Justice"]]],
+    ["decade", "Oath decade", "All decades", decades.map(y => [y, y + "s"])],
+    ["service", "Service in role", "All service", [["current","Still serving"], ["ended","Service ended"]]]
+], render);
 const max = Math.max(...presidents.map(p => p.seats.length));
 const clean = text => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 const node = (tag, value) => {
@@ -16,7 +22,7 @@ const node = (tag, value) => {
     return el;
 };
 
-function makeRow(p) {
+function makeRow(p, state) {
     const row = document.createElement("details");
     const heading = document.createElement("summary");
     const label = node("span", p.name);
@@ -46,7 +52,7 @@ function makeRow(p) {
     for (const [name, role, start, end, , code] of p.seats) {
         const item = document.createElement("li");
         const link = node("a", name);
-        link.href = "justices.html?id=" + code;
+        link.href = "justices.html?id=" + code + "&from=presidents" + (state.size ? "&" + state : "");
         link.title = "View the justice profile";
         link.prepend(justicePortrait(code, name));
         item.append(link, node("span", role), node("span", start + " – " + end));
@@ -63,16 +69,23 @@ function updateToggle() {
 
 function render() {
     const query = clean(search.value);
+    const state = sync();
+    const {party, count, role, decade, service} = Object.fromEntries(state);
     const matches = [];
     for (const p of presidents) {
-        if (party.value && p.party.key !== party.value) continue;
-        if (clean(p.name).includes(query)) {
-            matches.push(p);
-            continue;
+        if (party && p.party.key !== party) continue;
+        const n = p.seats.length;
+        const bucket = n < 2 ? String(n) : n <= 3 ? "2-3" : n <= 5 ? "4-5" : "6+";
+        if (count && bucket !== count) continue;
+        const presidentMatch = clean(p.name).includes(query);
+        const seats = p.seats.filter(([name, office, start, end, roster]) =>
+            (presidentMatch || clean(name).includes(query) || clean(roster).includes(query)) &&
+            (!role || office === (role === "chief" ? "Chief Justice" : "Associate Justice")) &&
+            (!decade || decadeOf(start) === +decade) &&
+            (!service || (end === "present") === (service === "current")));
+        if (seats.length || (!n && presidentMatch && !role && !decade && !service)) {
+            matches.push({...p, seats, fullCount: n});
         }
-        const seats = p.seats.filter(([name, , , , roster]) =>
-            clean(name).includes(query) || clean(roster).includes(query));
-        if (seats.length) matches.push({...p, seats, fullCount: p.seats.length});
     }
     if (order.value === "first") matches.sort((a, b) => parseInt(a.number) - parseInt(b.number));
     if (order.value === "most") matches.sort((a, b) => b.seats.length - a.seats.length);
@@ -87,36 +100,18 @@ function render() {
             + " · " + chiefs + (chiefs === 1 ? " Chief Justice" : " Chief Justices")
         : "No matching presidents or justices.";
     expand.hidden = !matches.length;
-    find("reset").hidden = !search.value && !party.value;
     list.replaceChildren(...matches.map((p, i) => {
-        const row = makeRow(p);
+        const row = makeRow(p, state);
         row.open = i === 0 || Boolean(query);
         return row;
     }));
     updateToggle();
-    const state = new URLSearchParams();
-    if (search.value) state.set("q", search.value);
-    if (party.value) state.set("party", party.value);
-    if (order.value !== "recent") state.set("sort", order.value);
-    history.replaceState(null, "", location.pathname + (state.size ? "?" + state : ""));
 }
 
-search.value = params.get("q") || "";
-if (presidentialParties.some(([key]) => key === params.get("party"))) party.value = params.get("party");
-party.addEventListener("change", render);
-if (["first", "most"].includes(params.get("sort"))) order.value = params.get("sort");
-search.addEventListener("input", render);
-order.addEventListener("change", render);
 list.addEventListener("toggle", updateToggle, true);
 expand.addEventListener("click", () => {
     const open = !!list.querySelector("details:not([open])");
     for (const row of list.children) row.open = open;
     updateToggle();
-});
-find("reset").addEventListener("click", () => {
-    search.value = "";
-    party.value = "";
-    render();
-    search.focus();
 });
 render();

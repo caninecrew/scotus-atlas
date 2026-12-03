@@ -53,13 +53,14 @@ for (const j of all) {
     j.last = j.seats.at(-1);
     j.current = j.last.end === "present";
     j.chief = j.last.role === "Chief Justice";
-    j.search = [j.name, j.roster, aliases[j.id] || "", ...j.seats.map(s => s.president)].map(clean);
+    j.search = [j.name, j.roster, aliases[j.id] || ""].map(clean);
 }
 const groups = {
     all: ["All", () => true],
     current: ["Current", j => j.current],
     former: ["Former", j => !j.current],
-    chief: ["Chief Justices", j => j.chief]
+    chief: ["Chief Justices", j => j.seats.some(s => s.role === "Chief Justice")],
+    associate: ["Associate Justices", j => j.seats.some(s => s.role === "Associate Justice")]
 };
 const recent = (a, b) => b.first.from - a.first.from;
 const sorts = {
@@ -74,9 +75,16 @@ function save() {
 function directory() {
     byId("directory").hidden = false;
     const q = byId("q"), sort = byId("sort");
-    q.value = params.get("q") || "";
-    sort.value = Object.hasOwn(sorts, params.get("sort")) ? params.get("sort") : "court";
     let active = Object.hasOwn(groups, params.get("group")) ? params.get("group") : "all";
+    const states = [...new Set(all.flatMap(j => j.seats.map(s => s.state)))].sort();
+    const years = [];
+    for (let y = new Date().getFullYear(); y >= 1789; y--) years.push([y, y]);
+    const sync = directoryFilters([
+        ["president", "Appointing president", "All presidents", presidents.filter(p => p.seats.length).map(p => [p.name, p.name])],
+        ["party", "President’s party", "All parties", presidentialParties],
+        ["state", "Appointed from", "All locations", states.map(s => [s, s])],
+        ["year", "Served in year", "All years", years]
+    ], render, () => { active = "all"; });
     for (const [key, [label, filter]] of Object.entries(groups)) {
         const button = el("button", label + " ");
         button.append(el("span", all.filter(filter).length));
@@ -85,33 +93,43 @@ function directory() {
         byId("groups").append(button);
     }
     function render() {
-        for (const button of byId("groups").children) button.setAttribute("aria-pressed", button.dataset.group === active);
+        const state = sync(active === "all" ? "" : active);
+        const {president, party, state: location, year} = Object.fromEntries(state);
         const words = q.value.split(/\s+/).map(clean).filter(Boolean);
-        const matches = all.filter(j => groups[active][1](j) && words.every(w => j.search.some(s => s.includes(w)))).sort(sorts[sort.value]);
-        params.delete("id");
-        params.delete("term");
-        for (const [key, value] of [["q", q.value], ["group", active === "all" ? "" : active], ["sort", sort.value === "court" ? "" : sort.value]]) {
-            if (value) params.set(key, value);
-            else params.delete(key);
+        const candidates = [];
+        for (const j of all) {
+            // Keep the service dates, president and role tied to the same appointment.
+            const seats = j.seats.filter(s =>
+                (!president || president === s.president) && (!party || party === s.party.key) &&
+                (!location || location === s.state) &&
+                (!year || s.from < new Date(+year + 1, 0, 1) && s.until >= new Date(+year, 0, 1)) &&
+                words.every(w => j.search.some(value => value.includes(w)) || clean(s.president).includes(w)));
+            if (seats.length) candidates.push({...j, seats});
         }
-        save();
+        for (const button of byId("groups").children) {
+            const key = button.dataset.group;
+            button.setAttribute("aria-pressed", key === active);
+            button.lastElementChild.textContent = candidates.filter(groups[key][1]).length;
+        }
+        const matches = candidates.filter(groups[active][1]).sort(sorts[sort.value]);
         byId("message").textContent = matches.length ? matches.length + (matches.length === 1 ? " justice" : " justices") : "No justices match this search.";
-        byId("reset").hidden = !!matches.length;
         document.querySelector(".headings").hidden = !matches.length;
         byId("people").replaceChildren(...matches.map(j => {
             const li = el("li", "");
-            const a = link("", "?id=" + j.id + (params.size ? "&" + params : ""));
+            const a = link("", "?id=" + j.id + (state.size ? "&" + state : ""));
             const label = el("span", j.name, "person");
-            label.append(el("small", j.last.role));
+            const seats = j.seats.filter(s => active === "chief" ? s.role === "Chief Justice" :
+                active !== "associate" || s.role === "Associate Justice");
+            label.append(el("small", seats.at(-1).role));
             label.prepend(justicePortrait(j.id, j.name));
             const dates = el("span", "");
-            for (const s of j.seats) {
+            for (const s of seats) {
                 const firstYear = s.start.match(/\d{4}/)[0];
                 const lastYear = s.end === "present" ? s.end : s.end.slice(-4);
                 dates.append(el("span", firstYear === lastYear ? firstYear : firstYear + "–" + lastYear));
             }
             const appointing = el("span", "");
-            for (const [president, party] of new Map(j.seats.map(s => [s.president, s.party]))) {
+            for (const [president, party] of new Map(seats.map(s => [s.president, s.party]))) {
                 const line = el("span", president);
                 line.append(el("small", party.label));
                 appointing.append(line);
@@ -123,8 +141,6 @@ function directory() {
             return li;
         }));
     }
-    q.oninput = sort.onchange = render;
-    byId("reset").onclick = () => { q.value = ""; active = "all"; render(); q.focus(); };
     render();
 }
 
@@ -145,7 +161,11 @@ async function profile(j) {
     filters.delete("id");
     filters.delete("term");
     back.hidden = false;
-    if (filters.size) {
+    if (filters.get("from") === "presidents") {
+        filters.delete("from");
+        back.href = "presidents.html" + (filters.size ? "?" + filters : "");
+        back.textContent = "← Back to presidents";
+    } else if (filters.size) {
         back.href = "?" + filters;
         back.textContent = "← Back to results";
     }
