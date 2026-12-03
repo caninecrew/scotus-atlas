@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#16332d">
+    <title>Presidents · SCOTUS Atlas</title>
+    <link rel="stylesheet" href="assets/tabler/tabler.min.css">
+    <link rel="stylesheet" href="assets/atlas.css">
+    <link rel="stylesheet" href="catalog/catalog.css?v=6">
+    <link rel="stylesheet" href="catalog/presidents.css">
+    <script defer src="catalog/presidents.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to content</a>
+<div class="page">
+    <header class="navbar atlas-nav">
+        <div class="container-xl nav-inner">
+            <a class="brand" href="index.html" aria-label="SCOTUS Atlas home">SCOTUS <span>Atlas</span></a>
+            <nav aria-label="Main navigation">
+                <a href="index.html">Case library</a>
+                <a href="presidents.html" aria-current="page">Presidents</a>
+                <a class="nav-source" href="https://www.supremecourt.gov/opinions/USReports.aspx">U.S. Reports ↗</a>
+            </nav>
+        </div>
+    </header>
+    <main id="content" class="page-wrapper">
+        <div class="reader-masthead"><div class="container-xl">
+            <h1>Presidents</h1>
+            <p class="reader-subtitle">Explore Supreme Court appointments by president since 1789.</p>
+            <div class="tools">
+                <div class="query">
+                    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+                    <input id="q" type="search" aria-label="Search presidents or justices" placeholder="Search presidents or justices">
+                </div>
+                <label>Sort by <select id="sort" class="form-select">
+                    <option value="recent">Most recent first</option>
+                    <option value="first">Earliest first</option>
+                    <option value="most">Most appointments</option>
+                </select></label>
+            </div>
+        </div></div>
+        <div class="container-xl reader-body">
+            <noscript>Enable JavaScript to explore appointments or use the official roster below.</noscript>
+            <div class="summary"><p role="status" id="total"></p><button id="expand" type="button">Expand all</button></div>
+            <div id="list"></div>
+            <button id="reset" type="button" hidden>Clear search</button>
+            <section class="notes">
+                <h2>How appointments are counted</h2>
+                <p>Each entry represents a justice who took office. A separate appointment as Chief Justice counts again.
+                Nonconsecutive presidencies are grouped together. Dates show service in each role, starting with the judicial oath.
+                The Court flags dates marked † as uncertain.</p>
+                <p>Sources · <a href="https://www.supremecourt.gov/about/members_text.aspx">Supreme Court roster</a>
+                · <a href="https://guides.loc.gov/presidents-portraits/chronological">Library of Congress presidential chronology</a>
+                · <a href="https://www.senate.gov/legislative/nominations/SupremeCourtNominations1789present.htm">Senate nomination history</a></p>
+            </section>
+        </div>
+    </main>
+    <footer class="atlas-footer"><div class="container-xl footer-inner">
+        <span>SCOTUS Atlas</span><a href="https://github.com/caninecrew/scotus-atlas">Project on GitHub ↗</a>
+    </div></footer>
+</div>
+</body>
+</html>
