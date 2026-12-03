@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#16332d">
     <meta name="description" content="Explore Supreme Court cases, opinions, and cited decisions.">
-    <title>Case library · SCOTUS Atlas</title>
+    <title>Cases · SCOTUS Atlas</title>
     <link rel="stylesheet" href="assets/tabler/tabler.min.css">
     <link rel="stylesheet" href="assets/atlas.css">
-    <link rel="stylesheet" href="catalog/catalog.css?v=9">
+    <link rel="stylesheet" href="catalog/catalog.css?v=10">
     <script defer src="catalog/portraits.js?v=1"></script>
-    <script defer src="catalog/catalog.js?v=9"></script>
+    <script defer src="catalog/catalog.js?v=10"></script>
 </head>
 <body>
     <a class="skip-link" href="#content">Skip to content</a>
@@ -19,7 +19,7 @@
             <div class="container-xl nav-inner">
                 <a class="brand" href="index.html" aria-label="SCOTUS Atlas home">SCOTUS <span>Atlas</span></a>
                 <nav aria-label="Main navigation">
-                    <a class="nav-library" href="index.html" aria-current="page">Case library</a>
+                    <a class="nav-library" href="index.html" aria-current="page">Cases</a>
                     <a href="justices.html">Justices</a>
                     <a href="presidents.html">Presidents</a>
                     <a class="nav-source" href="https://www.supremecourt.gov/opinions/USReports.aspx">U.S. Reports <span aria-hidden="true">↗︎</span></a>
@@ -29,18 +29,13 @@
         <main id="content" class="page-wrapper">
           <div class="reader-masthead"><div class="container-xl">
             <a id="back" class="back-link" href="./" hidden>← All cases</a>
-            <h1 id="title">Case library</h1>
+            <h1 id="title">Cases</h1>
             <p id="scope" hidden></p>
             <form id="filters" role="search" hidden>
               <div class="query">
                 <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-                <input type="search" id="q" aria-label="Search by case name, citation, docket number, or SCDB ID" placeholder="Name, citation, or ID">
+                <input type="search" id="q" aria-label="Search by case name, citation, docket number, or SCDB ID" placeholder="Name, citation, docket, or ID">
                 <button type="submit">Search</button>
-              </div>
-              <div class="facets">
-                <label>Court term<select class="form-select" id="term"><option value="">All terms</option></select></label>
-                <label>Decision year<select class="form-select" id="year"><option value="">All years</option></select></label>
-                <button type="reset" id="clear">Clear all</button>
               </div>
             </form>
           </div></div>
@@ -48,6 +43,31 @@
             <noscript>Enable JavaScript to search or read the case catalog.</noscript>
             <p id="status" role="status">Loading case records…</p>
             <section id="browse" hidden>
+              <section id="case-filters" aria-label="Filter cases">
+                <div class="primary-filters">
+                    <label>Court term<select class="form-select" form="filters" id="term"><option value="">All terms</option></select></label>
+                    <label>Decision year<select class="form-select" form="filters" id="year"><option value="">All years</option></select></label>
+                    <label>Chief Justice era<select class="form-select" form="filters" id="court"><option value="">All Courts</option></select></label>
+                    <label>Issue area<select class="form-select" form="filters" id="issue"><option value="">All issues</option></select></label>
+                    <button type="button" id="more" aria-expanded="false" aria-controls="advanced">
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h7m4 0h7M3 12h12m4 0h2M3 18h3m4 0h11"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>
+                        <span>More filters</span>
+                    </button>
+                </div>
+                <div id="advanced" hidden>
+                    <label>Disposition<select class="form-select" form="filters" id="result"><option value="">All dispositions</option></select></label>
+                    <label>Decision type<select class="form-select" form="filters" id="type"><option value="">All types</option></select></label>
+                    <label>Vote split<select class="form-select" form="filters" id="split"><option value="">All splits</option></select></label>
+                    <label>Justice<select class="form-select" form="filters" id="justice"><option value="">Any recorded voter</option></select></label>
+                    <label>Recorded vote<select class="form-select" form="filters" id="position"><option value="">Any position</option></select></label>
+                    <label>Materials<select class="form-select" form="filters" id="material"><option value="">All cases</option></select></label>
+                    <p>Issue, disposition and vote filters must match the same record. Select a justice to filter their vote. Materials apply to the whole case. Missing or uncertain tallies are excluded from vote splits.</p>
+                </div>
+                <div id="applied" hidden>
+                    <div id="chips" role="group" aria-label="Applied filters"></div>
+                    <button type="reset" form="filters" id="clear">Clear all</button>
+                </div>
+              </section>
               <div class="result-tools">
                 <p id="count" role="status" tabindex="-1"></p>
                 <label>Sort by<select id="sort" class="form-select" form="filters">
@@ -56,7 +76,7 @@
                   <option value="name">Case name A–Z</option>
                 </select></label>
               </div>
-              <div class="columns" aria-hidden="true"><span>Case name</span><span>Citation or docket</span><span>Decided</span></div>
+              <div class="columns" aria-hidden="true"><span>Case name</span><span>Citation or docket</span><span>Decided</span><span>Vote</span></div>
               <ul class="case-rows" id="rows"></ul>
               <div id="empty" hidden>
                 <h2>No matching cases</h2>

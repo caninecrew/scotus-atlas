@@ -32,63 +32,169 @@ function normalize(value) {
 }
 
 async function browse() {
-    const cases = (await loadJson("index")).map(([id, name, date, docket, citations]) => ({
-        id, name, date, docket, citations, term: id.slice(0, 4), year: date?.slice(0, 4),
-        search: normalize([id, name, date, docket, ...citations].join(" "))
-    }));
-    const q = byId("q"), term = byId("term"), year = byId("year"), sort = byId("sort");
+    const [index, facets] = await Promise.all([loadJson("index"), loadJson("filters").catch(() => null)]);
+    const ready = !!facets && index.every(([id]) => facets.cases?.[id]);
+    const cases = index.map(([id, name, date, docket, citations]) => {
+        const [materials, groups] = ready ? facets.cases[id] : [0, []];
+        return {id, name, date, docket, citations, materials, groups,
+            term: id.slice(0, 4), year: date?.slice(0, 4),
+            search: normalize([id, name, date, docket, ...citations].join(" "))};
+    });
+    const q = byId("q"), sort = byId("sort"), more = byId("more");
+    const filters = [...byId("case-filters").querySelectorAll("select")];
+    const fields = [q, ...filters, sort];
     const number = n => n.toLocaleString("en-US");
+    const add = (id, key, label) => byId(id).add(new Option(label, key));
     const years = [...new Set(cases.map(c => c.year).filter(Boolean))].sort().reverse();
     const terms = [...new Set(cases.map(c => c.term))].sort().reverse();
-    for (const [control, values] of [[term, terms], [year, years]]) {
-        for (const value of values) control.add(new Option(value, value));
+    for (const year of years) add("year", year, year);
+    for (const term of terms) add("term", term, term);
+    const groups = cases.flatMap(c => c.groups);
+    for (const court of new Set(groups.map(g => g[0]).filter(Boolean))) add("court", court, court + " Court");
+    for (const [id, labels] of [["issue", areas], ["result", outcomes], ["type", kinds], ["position", ballots]]) {
+        labels.forEach((label, i) => { if (i && label) add(id, i, label); });
     }
-    for (const control of [term, year, sort]) {
-        control.value = params.get(control.id) || "";
-        if (control.selectedIndex < 0) control.selectedIndex = 0;
+    add("result", "unusual", "Unusual disposition (SCDB)");
+    add("result", "deferred", "Remedy deferred");
+    add("result", "affirmed-remand", "Affirmed and remanded");
+    add("split", "zero", "No minority votes");
+    add("split", "divided", "With minority votes");
+    add("split", "one", "One-vote margin");
+    const splits = [...new Set(groups.map(g => g[4]).filter(Boolean))];
+    for (const tally of splits.sort((a,b) => b.localeCompare(a, "en", {numeric:true}))) {
+        add("split", tally, tally.replace("-", "–"));
     }
-    q.value = params.get("q") || "";
+    for (const [bit, label] of [[1, "Official PDF"], [2, "CourtListener record"], [4, "Oral argument link"], [8, "Amicus brief records"]]) {
+        add("material", bit, label);
+    }
+    const justiceLookup = new Map();
+    for (const [id, name] of Object.entries(facets?.justices || {})) {
+        if (id === "75" || !name) continue;
+        const suffix = id === "45" ? " (1877)" : id === "91" ? " (1955)" : "";
+        justiceLookup.set(id, name + suffix);
+    }
+    const surname = name => name.replace(/ \(.*\)$|,? (Jr\.?|II)$/i, "").split(" ").at(-1);
+    for (const [id, name] of [...justiceLookup].sort((a,b) => surname(a[1]).localeCompare(surname(b[1])) || a[1].localeCompare(b[1]))) {
+        add("justice", id, name);
+    }
+    function showMore(open) {
+        byId("advanced").hidden = !open;
+        more.setAttribute("aria-expanded", String(open));
+        more.querySelector("span").textContent = open ? "Fewer filters" : "More filters";
+    }
+    more.onclick = () => showMore(byId("advanced").hidden);
+    if (!ready) {
+        for (const field of filters.slice(2)) field.parentElement.hidden = true;
+        more.hidden = true;
+        byId("case-filters").append(element("p", "Additional filters are unavailable. Only search, term and year are applied."));
+    }
+    for (const field of fields) {
+        field.value = params.get(field.id) || "";
+        if (field !== q && field.selectedIndex < 0) field.selectedIndex = 0;
+    }
+    showMore(ready && filters.slice(4).some(field => field.value));
     byId("scope").textContent = number(cases.length) + " Supreme Court cases · " + years.at(-1) + "–" + years[0];
     let page = Math.floor(Number(params.get("page"))) || 1;
     const collator = new Intl.Collator("en-US", {sensitivity: "base", numeric: true});
-    const byName = [...cases].sort((a, b) => collator.compare(a.name || a.id, b.name || b.id));
-    const oldest = [...cases].sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"));
+    let byName, oldest;
     const shortDate = new Intl.DateTimeFormat("en-US", {month: "short", day: "numeric", year: "numeric", timeZone: "UTC"});
     function render() {
+        byId("position").disabled = !byId("justice").value;
+        if (byId("position").disabled) byId("position").value = "";
+        const state = new URLSearchParams();
+        const chips = byId("chips");
+        chips.replaceChildren();
+        for (const field of fields) {
+            if (!field.value || (field === sort && field.value === "newest")) continue;
+            state.set(field.id, field.value);
+            if (field === sort) continue;
+            const text = field === q ? field.value : field.selectedOptions[0].text;
+            const label = field === q ? "Search" : field.parentElement.firstChild.textContent.trim();
+            const chip = element("button", label + " · " + text + " ×");
+            chip.type = "button";
+            chip.setAttribute("aria-label", "Remove " + label + " filter " + text);
+            chip.onclick = () => {
+                field.value = "";
+                resetPage();
+                (field.closest("#advanced") && byId("advanced").hidden ? more : field).focus();
+            };
+            chips.append(chip);
+        }
+        byId("applied").hidden = !chips.childElementCount;
+        const {term, year, court, issue, result, type, split, justice, position, material} = Object.fromEntries(state);
         const query = normalize(q.value).replace(/\bu s\b/g, "us");
         const words = query.split(" ").filter(Boolean);
         const caseId = /^(?:scdb\s+)?(\d{4}-\d+)$/i.exec(q.value.trim())?.[1];
         const reporter = /^\d+ us \d+$/.test(query);
+        const docketQuery = ready && (/^no\.?\s+\d/i.test(q.value.trim()) || /^\d{1,3}[-–]\d+$/.test(q.value.trim()))
+            ? query.replace(/^no /, "") : "";
+        const groupFilter = court || issue || result || type || split || justice || docketQuery;
+        const outcomeLabel = byId("result").selectedOptions[0].text;
+        function matches(c, g) {
+            // Same order as compact() in scripts/build_case_filters.py.
+            const [chief, area, disposition, kind, tally, votes, , docket] = g;
+            if (docketQuery && normalize(docket || c.docket || "") !== docketQuery) return false;
+            if (court && chief !== court || issue && area !== issue || type && kind !== type) return false;
+            if (result) {
+                const summary = ruling(c.id, docket || c.docket);
+                if (summary ? summary.result !== outcomeLabel
+                    : disposition !== result) return false;
+            }
+            if (split) {
+                if (!tally) return false;
+                const [a,b] = tally.split("-").map(Number);
+                if (!(split === "zero" ? b === 0 : split === "divided" ? b > 0 :
+                    split === "one" ? a - b === 1 : split === tally)) return false;
+            }
+            if (justice && !votes.some(v => {
+                const code = Math.floor(v / 10);
+                return (code === +justice || code === 75 && justice === "63") && (!position || v % 10 === +position);
+            })) return false;
+            return true;
+        }
+        if (sort.value === "name" && !byName) byName = [...cases].sort((a,b) => collator.compare(a.name || a.id, b.name || b.id));
+        if (sort.value === "oldest" && !oldest) oldest = [...cases].sort((a,b) => (a.date || "9999").localeCompare(b.date || "9999"));
         const ordered = sort.value === "name" ? byName : sort.value === "oldest" ? oldest : cases;
-        const hits = ordered.filter(c => (!term.value || c.term === term.value)
-            && (!year.value || c.year === year.value)
-            && (caseId ? c.id === caseId : reporter ? c.citations.some(value => normalize(value) === query)
-                : words.every(word => c.search.includes(word))));
+        const hits = [];
+        for (const c of ordered) {
+            if (term && c.term !== term || year && c.year !== year || material && !(c.materials & +material)) continue;
+            if (caseId && c.id !== caseId || reporter && !c.citations.some(value => normalize(value) === query)) continue;
+            const unmatched = caseId || reporter || docketQuery ? [] : words.filter(word => !c.search.includes(word));
+            const match = groupFilter || unmatched.length ? c.groups.find(g =>
+                (!unmatched.length || g[7] && unmatched.every(w => normalize(g[7]).includes(w))) && matches(c,g)) : c.groups[0];
+            if ((groupFilter || unmatched.length) && !match) continue;
+            hits.push([c, match]);
+        }
         const pages = Math.ceil(hits.length / pageSize) || 1;
         page = Math.min(pages, Math.max(1, page));
         const start = (page - 1) * pageSize;
         const visible = hits.slice(start, start + pageSize);
-        const state = new URLSearchParams();
-        for (const field of [q, term, year, sort]) {
-            if (field.value && !(field === sort && field.value === "newest")) state.set(field.id, field.value);
-        }
         if (page > 1) state.set("page", page);
         const suffix = state.size ? "&" + state : "";
         const rows = document.createDocumentFragment();
-        for (const c of visible) {
+        for (const [c, group] of visible) {
+            const [chief, area, , , tally, , ref, otherDocket] = group || [];
             const item = document.createElement("li");
-            const anchor = link("", "?case=" + encodeURIComponent(c.id) + suffix);
+            const record = ref && group !== c.groups[0] ? "&record=" + encodeURIComponent(ref) : "";
+            const anchor = link("", "?case=" + encodeURIComponent(c.id) + record + suffix);
             const main = element("span", caseTitle(c.name, c.id));
             main.className = "caption";
-            const docket = c.docket && "No. " + c.docket;
-            main.append(element("small", [c.citations.length ? docket : "", c.term + " term", "SCDB " + c.id].filter(Boolean).join("   ·   ")));
+            const docket = (otherDocket || c.docket) && "No. " + (otherDocket || c.docket);
+            const details = [areas[area], chief && chief + " Court", c.term + " term", "SCDB " + c.id];
+            if (c.groups.length > 1) details.push(c.groups.length + " records");
+            main.append(element("small", details.filter(Boolean).join("  ·  ")));
             const cite = element("span", c.citations.join(" · ") || docket || "—");
+            if (c.citations.length && docket) cite.append(element("small", docket));
             cite.className = "cite";
             const date = new Date(c.date + "T00:00:00Z");
             const decided = element("span", isNaN(date) ? c.date || "—" : shortDate.format(date));
+            const vote = element("span", tally ? tally.replace("-", "–") : "—");
+            vote.className = "tally";
+            vote.setAttribute("aria-label", tally ? "Vote " + tally : "Vote unavailable or unclear");
+            if (c.groups.length > 1) vote.title = "Vote for the record opened by this link";
             const arrow = element("span", "→");
             arrow.setAttribute("aria-hidden", "true");
-            anchor.append(main, cite, decided, arrow);
+            anchor.append(main, cite, decided, vote, arrow);
             item.append(anchor);
             rows.append(item);
         }
@@ -103,23 +209,23 @@ async function browse() {
         byId("page").max = pages;
         byId("pages").textContent = "of " + number(pages);
         byId("pager").hidden = pages === 1;
-        byId("clear").disabled = !state.size;
         history.replaceState(null, "", location.pathname + (state.size ? "?" + state : ""));
     }
     function resetPage() { page = 1; render(); }
     function changePage(target) {
         page = target;
         render();
-        byId("count").focus({preventScroll: true});
-        byId("count").scrollIntoView({block: "start"});
+        byId("count").focus({preventScroll:true});
+        byId("count").scrollIntoView({block:"start"});
     }
     q.addEventListener("input", resetPage);
-    for (const field of [term, year, sort]) field.addEventListener("change", resetPage);
+    for (const field of [...filters, sort]) field.addEventListener("change", resetPage);
     byId("filters").addEventListener("submit", event => { event.preventDefault(); changePage(1); });
     byId("filters").addEventListener("reset", event => {
         event.preventDefault();
-        q.value = ""; term.value = ""; year.value = ""; sort.value = "newest";
-        resetPage(); q.focus();
+        for (const field of fields) field.value = field === sort ? "newest" : "";
+        resetPage();
+        q.focus();
     });
     byId("prev").addEventListener("click", () => changePage(page - 1));
     byId("next").addEventListener("click", () => changePage(page + 1));

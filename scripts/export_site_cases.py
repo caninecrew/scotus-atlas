@@ -334,6 +334,10 @@ def write_json(path, value):
 
 
 def main():
+    if __package__:
+        from .build_case_filters import build
+    else:
+        from build_case_filters import build
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, default=ROOT / "data/atlas.sqlite3")
     parser.add_argument("--out", type=Path, default=ROOT / "docs/catalog/data")
@@ -354,9 +358,11 @@ def main():
                 "justices": names, "sources": {key: sources[key] for key in used}, "cases": records,
             })
         write_json(stage / "index.json", cases)
+        build(stage)
         for term in sorted(terms):
             (stage / f"{term}.json").replace(args.out / f"{term}.json")
         (stage / "index.json").replace(args.out / "index.json")
+        (stage / "filters.json").replace(args.out / "filters.json")
         for old_term in args.out.glob("[0-9][0-9][0-9][0-9].json"):
             if old_term.stem not in terms:
                 old_term.unlink()
