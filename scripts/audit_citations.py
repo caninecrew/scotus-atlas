@@ -6,6 +6,7 @@ from contextlib import closing
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from apply_citation_reviews import CORNELL_GUIDE, PAPERS, PAGES, PASSAGE_URL, ROLE
 from pilot_case_matches import PROJECT, TARGETS, uri
 
 # A locator can be a release-specific row key or an upstream URL plus a key.
@@ -125,10 +126,13 @@ def audit(db):
             AND cs.source_case_id=? AND s.release_id='SCDB_2026_01'""",
             (case.granule, case.cite, case.docket, case.date, case.scdb))
         check(f"{case.name}, {case.cite} ({case.date[:4]}), official record and Atlas decision date", int(hits != 1))
+    riley_link = False
     for target, cite, page in (("Katz","389 U.S. 347",304), ("Riley","573 U.S. 373",303)):
         present = n("""SELECT count(*) FROM case_citations p JOIN cases target ON target.id=p.cited_case_id
             JOIN case_sources cs ON cs.case_id=p.citing_case_id JOIN sources s ON s.source_id=cs.source_id
             WHERE cs.source_case_id='2017-021' AND s.release_id='SCDB_2026_01' AND target.reporter_citation=?""", (cite,))
+        if target == "Riley":
+            riley_link = bool(present)
         label = f"Carpenter cites {target}; 585 U.S. 296, {page} (2018)"
         if present:
             print("PASS", label)
@@ -136,13 +140,31 @@ def audit(db):
             review(label + " appears in the published opinion but is missing from the case graph.")
     print("Official text: https://www.govinfo.gov/content/pkg/USREPORTS-585/pdf/USREPORTS-585-296.pdf")
 
-    row = db.execute("""SELECT s.citation FROM sources s JOIN research_source_ids i USING(source_id)
-                        WHERE i.source_key='convokit_supreme'""").fetchone()
-    if row and not all(t in row[0].casefold() for t in ("echoes of power", "a toolkit for the analysis of conversations")):
-        review("The stored Cornell credit omits publisher-requested papers. Include both in the public bibliography:")
-        print("  Danescu-Niculescu-Mizil et al. (2012), Echoes of Power. https://doi.org/10.1145/2187836.2187931")
-        print("  Chang et al. (2020), ConvoKit: A Toolkit for the Analysis of Conversations. https://aclanthology.org/2020.sigdial-1.8/")
-        print("  Publisher guidance: https://convokit.cornell.edu/documentation/supreme.html")
+    if n("SELECT count(*) FROM sqlite_schema WHERE name='case_citation_passages'"):
+        passages = n("""SELECT count(*) FROM case_citation_passages p
+            JOIN research_source_ids i USING(source_id)
+            JOIN research_official_opinions a ON a.atlas_case_id=p.citing_case_id AND a.source_key=i.source_key
+            JOIN research_official_opinions b ON b.atlas_case_id=p.cited_case_id AND b.source_key=i.source_key
+            WHERE i.source_key='govinfo_usreports' AND a.granule_id='USREPORTS-585-296' AND b.granule_id='USREPORTS-573-373'
+            AND p.locator=? AND p.opinion_role=? AND p.citing_page=? AND p.cited_page=?""", (PASSAGE_URL, ROLE, *PAGES))
+        check("Official Carpenter-to-Riley citation identifies the majority passage and both printed pages", int(passages != 1))
+    elif riley_link:
+        review("The Riley case link exists; its official pinpoint evidence is missing.")
+
+    has_bibliography = n("SELECT count(*) FROM sqlite_schema WHERE name='source_bibliography'")
+    missing_papers = []
+    for doi, reference, url in PAPERS:
+        if not has_bibliography or not n("""SELECT count(*) FROM source_bibliography b JOIN research_source_ids i USING(source_id)
+            WHERE i.source_key='convokit_supreme' AND b.entry_type='publication' AND b.doi=? AND b.citation=?
+            AND b.url=? AND b.guidance_url=?""", (doi, reference, url, CORNELL_GUIDE)):
+            missing_papers.append((reference, url))
+    if missing_papers:
+        review("Cornell's corpus bibliography is missing the following verified publication credits:")
+        for reference, url in missing_papers:
+            print(f"  {reference} {url}")
+        print("  Publisher guidance:", CORNELL_GUIDE)
+    else:
+        print("PASS Cornell's corpus bibliography includes both publisher-requested works and their identifiers.")
     print(f"\n{len(failures)} failed checks; {len(reviews)} items for review. Checks use the local database; external verification is sampled.")
     return 1 if failures else 0
 

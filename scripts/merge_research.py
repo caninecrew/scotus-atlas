@@ -9,6 +9,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
+from apply_citation_reviews import apply_reviews
 from check_research_matches import indexes, match_records
 from pilot_case_matches import PROJECT, TABLES, TARGETS, identify, uri, verify_nominations
 
@@ -198,6 +199,8 @@ def merge(path, stage, backup=None, check_handoff=False):
                 print(f"Importing {table}...", flush=True)
                 copy_table(db, table, cols)
             add_navigation(db)
+        if check_handoff:
+            apply_reviews(db)
         print("Verifying records, case links, citation pairs and SQLite integrity...", flush=True)
         counts = validate(db, schemas, existing)
         require(before == tuple(scalar(db, f"SELECT count(*) FROM {t}") for t in ("cases","votes","senate_nominations")),
