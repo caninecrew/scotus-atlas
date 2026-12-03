@@ -103,6 +103,7 @@ function directory() {
             const a = link("", "?id=" + j.id + (params.size ? "&" + params : ""));
             const label = el("span", j.name, "person");
             label.append(el("small", j.last.role));
+            label.prepend(justicePortrait(j.id, j.name));
             const dates = el("span", "");
             for (const s of j.seats) {
                 const firstYear = s.start.match(/\d{4}/)[0];
@@ -152,6 +153,11 @@ async function profile(j) {
     byId("profile").hidden = false;
     document.title = j.name + " · SCOTUS Atlas";
     byId("title").textContent = j.name;
+    const identity = el("div", "", "justice-identity");
+    const text = el("div", "");
+    back.after(identity);
+    text.append(byId("title"), byId("intro"));
+    identity.append(justicePortrait(j.id, j.name, true), text);
     byId("intro").textContent = (j.current ? "Current" : "Former") + " " + j.last.role + " · " + j.seats.map(s => s.start + " – " + s.end).join(" / ");
     for (const s of j.seats) {
         const block = el("section", "");

@@ -53,3 +53,25 @@
     .reader-masthead { padding-block: 22px; }
     .query { padding-inline: 10px; }
 }
+
+#people .person { display: grid; grid-template-columns: auto 1fr; align-items: end; column-gap: 16px; }
+#people .person small { align-self: start; }
+#people .justice-thumb { grid-row: 1 / 3; width: 56px; height: 68px; font-size: 1.22rem; }
+.justice-identity { display: flex; gap: 32px; align-items: center; }
+.justice-likeness { display: grid; flex: 0 0 162px; margin: 0; gap: 9px; }
+.justice-likeness img, .justice-likeness > span {
+    width: 162px; height: 202px; border: 1px solid #b6aa8b; border-radius: 4px;
+    object-fit: cover; object-position: center 25%; background: #e9ede6;
+}
+.justice-likeness > span { display: grid; place-items: center; font: 500 2rem var(--serif); }
+.justice-likeness figcaption { color: var(--muted); font-size: .73rem; line-height: 1.4; }
+.justice-likeness a { text-decoration: underline; }
+@media (max-width: 780px) {
+    #people a { position: relative; padding-left: 82px; }
+    #people .person { display: block; }
+    #people .justice-thumb { position: absolute; top: 16px; left: 0; width: 66px; height: 82px; }
+    .justice-identity { flex-direction: column; align-items: start; gap: 18px; }
+    .justice-likeness { flex: none; grid-template-columns: 118px minmax(0, 210px); gap: 14px; align-items: end; }
+    .justice-likeness img, .justice-likeness > span { width: 118px; height: 148px; }
+    .justice-likeness figcaption { grid-column: 2; grid-row: 1; }
+}

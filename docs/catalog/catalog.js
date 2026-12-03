@@ -340,7 +340,13 @@ function renderGroup(parent, group, entry, names, id) {
         for (const [code] of members) {
             const item = document.createElement("li");
             const profile = "justices.html?id=" + encodeURIComponent(code) + "&term=" + id.slice(0, 4);
-            item.append(names[code] ? link(names[code], profile) : element("span", "Justice " + code));
+            if (names[code]) {
+                const justice = link(names[code], profile);
+                justice.prepend(justicePortrait(code, names[code]));
+                item.append(justice);
+            } else {
+                item.append(element("span", "Justice " + code));
+            }
             list.append(item);
         }
         panel.append(heading, list);
