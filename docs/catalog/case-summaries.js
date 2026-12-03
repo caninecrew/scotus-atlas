@@ -13,13 +13,18 @@ function sourceLink(text, url) {
     return anchor;
 }
 
+function sectionText(parent, title, parts) {
+    if (!parts.length) return;
+    parent.append(Atlas.node("h3", title));
+    appendParagraphs(parent, parts);
+}
+
 function appendOyez(block, oyez, hasAtlasSummary) {
-    const overview = paragraphs(oyez.summary);
+    const facts = paragraphs(oyez.facts);
+    const question = paragraphs(oyez.question);
     const conclusion = paragraphs(oyez.conclusion);
-    // Some decisions start with a standalone "Yes." or "No." before explaining the ruling.
-    const leadCount = conclusion[0]?.length < 32 && conclusion.length > 1 ? 2 : 1;
-    const lead = overview.length ? overview : conclusion.slice(0, leadCount);
-    if (!lead.length) return false;
+    const overview = paragraphs(oyez.summary);
+    if (!facts.length && !conclusion.length && !overview.length) return false;
 
     let body = block;
     if (hasAtlasSummary) {
@@ -27,39 +32,46 @@ function appendOyez(block, oyez, hasAtlasSummary) {
         body.append(Atlas.node("summary", "Read the Oyez case summary"));
         block.append(body);
     } else {
-        block.append(Atlas.node("h2", "Case summary"));
+        body.append(Atlas.node("h2", "Case summary"));
     }
-    const question = paragraphs(oyez.question);
-    const showQuestion = !overview.length && question.length && /^(yes|no)\b/i.test(lead[0]);
-    if (showQuestion) {
-        body.append(Atlas.node("h3", "Question before the Court"));
-        appendParagraphs(body, question);
-        body.append(Atlas.node("h3", "Decision"));
-    }
-    appendParagraphs(body, lead);
+
+    // Keep the full factual account together, including events in later paragraphs.
+    sectionText(body, "What brought the case", facts);
+    const needsQuestion = /^(yes|no)\b/i.test(conclusion[0] || "");
+    if (needsQuestion) sectionText(body, "Question before the Court", question);
+    sectionText(body, conclusion.length ? "What the Court decided" : "Case overview",
+        conclusion.length ? conclusion : overview);
+
     const credit = Atlas.node("p", "", "oyez-credit");
     credit.append("From ", sourceLink("Oyez", oyez.url), " · ",
         sourceLink("CC BY-NC 4.0", "https://creativecommons.org/licenses/by-nc/4.0/"), " · Formatting adapted.");
     body.append(credit);
-
-    const remaining = overview.length ? conclusion : conclusion.slice(lead.length);
-    const sections = [
-        [overview.length ? "Decision" : "Decision, continued", remaining],
-        ["Question before the Court", showQuestion ? [] : question],
-        ["Facts of the case", paragraphs(oyez.facts)]
-    ].filter(([, values]) => values.length > 0 && values.join("\n\n") !== lead.join("\n\n"));
-    if (sections.length) {
-        if (!hasAtlasSummary) {
-            body = Atlas.node("details");
-            body.append(Atlas.node("summary", "Read more from Oyez"));
-            block.append(body);
-        }
-        for (const [title, values] of sections) {
-            body.append(Atlas.node("h3", title));
-            appendParagraphs(body, values);
-        }
+    const extras = Atlas.node("details");
+    extras.append(Atlas.node("summary", "More from Oyez"));
+    if (!needsQuestion) sectionText(extras, "Question before the Court", question);
+    if (conclusion.length && overview.join(" ") !== conclusion.join(" ")) {
+        sectionText(extras, "Case overview", overview);
     }
+    if (extras.children.length > 1) body.append(extras);
     return true;
+}
+
+function appendBrief(block, brief) {
+    block.append(Atlas.node("h2", "Case summary"));
+    sectionText(block, "What brought the case", [brief.background]);
+    sectionText(block, "What the Court decided", [brief.result]);
+    const details = Atlas.node("details");
+    details.append(Atlas.node("summary", "Sources for this summary"));
+    const cited = new Set();
+    for (const source of brief.sources) {
+        const key = JSON.stringify([source.url, source.locator]);
+        if (cited.has(key)) continue;
+        cited.add(key);
+        const line = Atlas.node("p", "", "oyez-credit");
+        line.append(sourceLink(source.locator, source.url));
+        details.append(line);
+    }
+    block.append(details);
 }
 
 const areaTopics = {
@@ -138,7 +150,7 @@ function recordText(entry, group, detailedTopic) {
 }
 
 function appendRecord(block, id, entry, group, source, topic) {
-    block.append(Atlas.node("h2", "Case at a glance"), Atlas.node("p", recordText(entry, group, topic)));
+    block.append(Atlas.node("h2", "Case record"), Atlas.node("p", recordText(entry, group, topic)));
     const credit = Atlas.node("p", "", "oyez-credit");
     credit.append("Atlas case record · ", sourceLink("Supreme Court Database", source.url),
         " · " + (group.ref || id));
@@ -180,20 +192,39 @@ export async function showCatalogSources(article, id, hasAtlasSummary, entry, sc
     const legacy = article.querySelector(".decision-overview")?.parentElement;
     if (legacy) legacy.after(block);
     else article.prepend(block);
-    let data = {}, passages = {};
+    let data = {}, passages = {}, brief = {};
     const draw = () => {
         const groups = entry.groups?.length ? entry.groups : [{}];
         const record = new URLSearchParams(location.search).get("record");
         const group = groups.find(g => g.ref === record) || groups[0];
         const alternate = group !== groups[0];
-        if (legacy) legacy.hidden = !hasAtlasSummary;
+        const showBrief = Boolean(brief.background && brief.result) && !alternate;
+        if (legacy) legacy.hidden = !hasAtlasSummary || showBrief || alternate;
         block.replaceChildren();
-        if (hasAtlasSummary && !legacy && entry.summary?.text) {
+        if (alternate) {
+            appendRecord(block, id, entry, group, scdbSource, passages.topics?.[group.ref]);
+            return;
+        }
+        if (!showBrief && hasAtlasSummary && !legacy && entry.summary?.text) {
             appendPassage(block, {text: entry.summary.text, url: entry.summary.sourceUrl},
                 "Case summary", "SCOTUS Atlas", entry.summary.locator || "Source");
         }
         let hasNarrative = hasAtlasSummary;
-        if (data.oyez) {
+        if (showBrief) {
+            appendBrief(block, brief);
+            const related = Atlas.node("details");
+            related.append(Atlas.node("summary", "Earlier Atlas notes and report excerpts"));
+            if (entry.summary?.text && entry.summary.sourceUrl) {
+                appendPassage(related, {text: entry.summary.text, url: entry.summary.sourceUrl},
+                    "Atlas case note", "SCOTUS Atlas", entry.summary.locator || "Source");
+            }
+            if (passages.atlas) appendPassage(related, passages.atlas, "Atlas case note", "SCOTUS Atlas", passages.atlas.locator);
+            if (passages.syllabus) appendPassage(related, passages.syllabus, "Reporter’s syllabus", "U.S. Reports", "Read the source page");
+            if (passages.headnote) appendPassage(related, passages.headnote, "Reporter’s headnote", "U.S. Reports", "Read the historical report");
+            if (related.children.length > 1) block.append(related);
+            if (data.oyez) appendOyez(block, data.oyez, true);
+            hasNarrative = true;
+        } else if (data.oyez) {
             appendOyez(block, data.oyez, hasAtlasSummary);
             hasNarrative = true;
         } else if (!hasAtlasSummary && passages.atlas) {
@@ -209,7 +240,7 @@ export async function showCatalogSources(article, id, hasAtlasSummary, entry, sc
         } else if (!hasAtlasSummary && passages.syllabus) {
             appendPassage(block, passages.syllabus, "From the Reporter’s syllabus", "U.S. Reports · opening excerpt", "Read the source page");
         }
-        if (!hasNarrative || alternate) appendRecord(block, id, entry, group, scdbSource, passages.topics?.[group.ref]);
+        if (!hasNarrative) appendRecord(block, id, entry, group, scdbSource, passages.topics?.[group.ref]);
         officialLink(block, data);
     };
     draw();
@@ -218,7 +249,9 @@ export async function showCatalogSources(article, id, hasAtlasSummary, entry, sc
         console.warn("Could not load " + folder, error);
         return {};
     });
-    [data, passages] = await Promise.all([safeLoad("case-summaries"), safeLoad("case-passages")]);
+    [data, passages, brief] = await Promise.all([
+        safeLoad("case-summaries"), safeLoad("case-passages"), safeLoad("case-explanations")
+    ]);
     draw();
 }
 
