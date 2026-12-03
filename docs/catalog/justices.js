@@ -186,13 +186,24 @@ async function profile(j) {
     for (const s of j.seats) {
         const block = el("section", "");
         const appointment = el("p", "Appointed by ");
-        appointment.append(link(s.president, "presidents.html?q=" + encodeURIComponent(s.president)),
+        const p = presidents.find(p => p.name === s.president);
+        appointment.append(link(s.president, "history.html?president=" + presidentNumber(p)),
             " · ", link(s.party.label, "presidents.html?party=" + s.party.key));
         block.append(el("h3", s.role), el("p", s.start + " – " + s.end), appointment,
             el("p", "Appointed from " + s.state));
+        const key = seatKey(s.code, s.role);
+        block.append(link("Trace seat succession", "history.html?seat=" + key));
+        if (s.role === "Chief Justice") block.append(" · ", link("Explore era", "history.html?era=" + encodeURIComponent(j.roster.split(",")[0])));
         byId("service").append(block);
     }
     const select = byId("term"), status = byId("status"), cases = byId("cases");
+    const related = el("div", "", "history-links");
+    const termPage = link("Explore term", "history.html?term=all");
+    const peer = all.find(other => other.id !== j.id && other.seats.some(s =>
+        j.seats.some(t => s.from < t.until && t.from < s.until)));
+    if (peer) related.append(link("Compare votes", "history.html?compare=votes&a=" + j.id + "&b=" + peer.id));
+    related.append(termPage);
+    status.before(related);
     try {
         const terms = new Set();
         for (const [id, , date] of await read("index")) {
@@ -215,6 +226,8 @@ async function profile(j) {
     async function showVotes() {
         const request = ++latestRequest;
         const term = select.value;
+        termPage.href = "history.html?term=" + term;
+        termPage.textContent = "Explore " + term + " term";
         params.set("term", term);
         save();
         cases.replaceChildren();

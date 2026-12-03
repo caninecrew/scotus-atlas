@@ -369,6 +369,7 @@ function caseHeader(id, entry, group) {
     title.before(meta);
     const actions = element("div", "");
     actions.className = "case-actions";
+    if (readerDocument(entry)) actions.append(link("Opinion reader", "reader.html?" + params));
     if (pdf) actions.append(link("Read official PDF ↗", pdf.pdf));
     if (cite && entry.name?.trim()) actions.append(copyButton("Copy citation", () => {
         const year = entry.date?.match(/^\d{4}/)?.[0];
@@ -382,6 +383,13 @@ function caseHeader(id, entry, group) {
         return url.href;
     }));
     title.after(actions);
+    const trail = element("div", "");
+    trail.className = "history-links";
+    trail.append(link(id.slice(0,4) + " term", "history.html?term=" + id.slice(0,4)));
+    if (group.chief) trail.append(link(group.chief + " Court", "history.html?era=" + encodeURIComponent(group.chief)));
+    if (entry.date) trail.append(link("Court on decision day", "history.html?date=" + entry.date));
+    trail.append(link("Citation history", "#citations"));
+    actions.after(trail);
     if (short) {
         const caption = element("p", entry.name);
         caption.className = "case-caption";
@@ -542,6 +550,10 @@ function renderDetails(article, id, entry, data) {
         briefs.append(element("p", entry.briefCount + " matched " +
             (entry.briefCount === 1 ? "record" : "records") + " in the UC Merced Amici Space dataset."));
     }
+    const network = element("div", "");
+    network.id = "citations";
+    article.append(network);
+    citationNetwork(network, id);
     const source = data.sources[entry.release];
     const info = document.createElement("details");
     info.append(element("summary", "Sources and identifiers · SCDB " + id), element("p", source.credit));

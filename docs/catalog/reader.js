@@ -1,0 +1,98 @@
+"use strict";
+const get=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search), id=params.get("case");
+const out=get("output");
+function add(parent,tag,value,href) {
+    const n=document.createElement(tag);
+    n.textContent=value;
+    if(href)n.href=href;
+    parent.append(n);
+    return n;
+}
+async function read(url) {
+    const r=await fetch(url);
+    if(!r.ok)throw new Error("Document unavailable");
+    return r.json();
+}
+function textView(panel,payload) {
+    const pages=payload.pages;
+    let current=Math.max(1,Math.min(pages.length,parseInt(params.get("sheet"),10)||1));
+    const tools=add(panel,"div","");tools.className="reader-tools";
+    const prev=add(tools,"button","← Previous");
+    const label=add(tools,"label","PDF page"),select=add(label,"select","");
+    select.className="form-select";
+    pages.forEach((_,i)=>select.add(new Option((i+1)+" of "+pages.length,i+1)));
+    const next=add(tools,"button","Next →");
+    const input=add(tools,"input","");
+    input.type="search";input.className="form-control";input.placeholder="Find in document";input.setAttribute("aria-label",input.placeholder);
+    input.value=params.get("find")||"";
+    const jump=add(tools,"button","Next match");
+    const status=add(panel,"p","");status.setAttribute("role","status");
+    const body=add(panel,"article","");body.className="opinion-text";
+    function render(step=0) {
+        const q=input.value.trim().toLowerCase();
+        const matches=pages.flatMap((p,i)=>q&&p.toLowerCase().includes(q)?[i+1]:[]);
+        if(matches.length && step) current=matches.find(i=>i>current)||matches[0];
+        jump.disabled=!matches.length;
+        select.value=current;
+        prev.disabled=current===1;next.disabled=current===pages.length;
+        const page=pages[current-1];
+        status.textContent="PDF page "+current+" of "+pages.length+(q?" · "+matches.length+" matching pages":"");
+        body.replaceChildren();
+        let offset=0;
+        const lower=page.toLowerCase();
+        let pos;
+        while(q && (pos=lower.indexOf(q,offset))!==-1) {
+            body.append(page.slice(offset,pos));add(body,"mark",page.slice(pos,pos+q.length));offset=pos+q.length;
+        }
+        body.append(page.slice(offset)||(!page?"No extractable text on this page. Check the PDF.":""));
+        params.set("sheet",current);
+        if(input.value)params.set("find",input.value);else params.delete("find");
+        history.replaceState(null,"","?"+params);
+    }
+    select.onchange=()=>{current=+select.value;render();};
+    prev.onclick=()=>{current--;render();};next.onclick=()=>{current++;render();};
+    input.oninput=()=>render();jump.onclick=()=>render(1);
+    input.onkeydown=e=>{if(e.key==="Enter")render(1);};
+    render();
+}
+async function start() {
+    if(!/^\d{4}-\d+$/.test(id))throw new Error("Unknown case");
+    const data=await read("catalog/data/"+id.slice(0,4)+".json?v=3"), c=data.cases[id];
+    if(!c)throw new Error("Case unavailable");
+    const back=new URLSearchParams(params);
+    for(const key of ["sheet","find","pdf"])back.delete(key);
+    add(get("views"),"a","← Case record","index.html?"+back);
+    get("heading").textContent=c.citation||"Opinion reader";
+    get("subtitle").textContent=(c.name||id)+" · "+c.date;
+    document.title=(c.citation||id)+" · Opinion reader · SCOTUS Atlas";
+    const doc=readerDocument(c);
+    if(!doc) {
+        add(out,"p","No official PDF matching the main citation is indexed. Other records may be available on the case page.");
+        return;
+    }
+    get("heading").textContent=doc.cite;
+    add(get("control"),"a","Open official PDF ↗",doc.pdf);
+    if(doc.record)add(get("control"),"a","GovInfo record ↗",doc.record);
+    const panel=add(out,"section","");
+    const payload=await read("catalog/data/opinions/"+id+".json").catch(()=>null);
+    const available=payload?.case===id && payload.source===doc.pdf && payload.pages?.length;
+    function show(pdf) {
+        panel.replaceChildren();
+        if(available) {
+            const change=add(panel,"button",pdf?"Read searchable text":"View original PDF");
+            change.onclick=()=>{if(pdf)params.delete("pdf");else params.set("pdf","1");history.replaceState(null,"","?"+params);show(!pdf);};
+        }
+        if(!pdf && available) {
+            add(panel,"p","Machine-extracted U.S. Reports document, including any syllabus and separate opinions. Verify wording and page numbers against the official PDF.");
+            textView(panel,payload);
+        } else {
+            add(panel,"p",(available?"":"Searchable text is not yet indexed for this document. ")+"If the viewer is blocked, open the official PDF above.");
+            const frame=add(panel,"iframe","");frame.title="Official U.S. Reports PDF";
+            frame.src=doc.pdf+"#page="+Math.max(1,parseInt(params.get("sheet"),10)||1);
+        }
+    }
+    show(!available||params.has("pdf"));
+    await citationNetwork(out,id);
+}
+start().catch(()=>{out.textContent="Unable to load this case. ";add(out,"a","Browse cases","index.html");});

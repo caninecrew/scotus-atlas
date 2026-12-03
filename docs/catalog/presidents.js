@@ -39,6 +39,10 @@ function makeRow(p, state) {
     affiliation.dataset.party = p.party.key;
     heading.append(node("small", p.number), label, affiliation, bar, count);
     row.append(heading);
+    const profile = node("a", "View " + p.name + "’s profile →");
+    profile.className = "profile-link";
+    profile.href = "history.html?president=" + parseInt(p.number, 10) + (state.size ? "&" + state : "");
+    row.append(profile);
     if (p.party.note) {
         const [text, url] = p.party.note;
         const note = node("p", text + " ");
