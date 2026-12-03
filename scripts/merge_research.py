@@ -10,8 +10,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from apply_citation_reviews import apply_reviews
-from check_research_matches import indexes, match_records
-from pilot_case_matches import PROJECT, TABLES, TARGETS, identify, uri, verify_nominations
+from check_research_matches import prepare_matches
+from pilot_case_matches import PROJECT, TABLES, uri
 
 KEYS = {
     "sources": ("source_key",), "nominations": ("nomination_id",),
@@ -59,24 +59,6 @@ def snapshot(db, destination):
             require(scalar(backup, "PRAGMA quick_check") == "ok", "Atlas backup verification failed")
         os.link(path, destination)  # Never replace an existing file.
     print(f"Verified backup: {destination}", flush=True)
-
-
-def prepare_matches(db):
-    db.execute("CREATE TEMP TABLE research_pilot_cases(id,scdb,name,docket,date,cite,url)")
-    db.execute("""CREATE TEMP TABLE research_pilot_nomination_links(
-        nomination PRIMARY KEY,source,locator,atlas_source,atlas_row,UNIQUE(atlas_source,atlas_row))""")
-    db.execute("CREATE TEMP TABLE research_pilot_review(source,record_id,scdb,reason)")
-    anchors = {t.scdb: (identify(db, t), t) for t in TARGETS}
-    idx = indexes(db)
-    db.execute("""CREATE TEMP TABLE expected_matches(
-        kind TEXT,record_id TEXT,status TEXT,case_id INTEGER,candidates TEXT,
-        PRIMARY KEY(kind,record_id)) WITHOUT ROWID""")
-    for source, (table, lookup, key) in TABLES.items():
-        rows = match_records(db, source, table, lookup, key, idx, anchors)
-        db.executemany("INSERT INTO expected_matches VALUES (?,?,?,?,?)",
-                       ((table, record, status, case_id, ",".join(map(str, sorted(candidates))))
-                        for record, status, case_id, candidates in rows))
-    verify_nominations(db)
 
 
 def stage_columns(db, table):
@@ -142,6 +124,40 @@ def add_navigation(db):
         SELECT citing_case_id,cited_case_id,source_id,? FROM research_precedents""", (PAIR_LOCATOR,))
 
 
+def apply_gap_matches(db, existing):
+    db.execute("""CREATE TABLE IF NOT EXISTS research_match_evidence(
+        kind TEXT NOT NULL, record_id TEXT NOT NULL, case_id INTEGER NOT NULL REFERENCES cases(id),
+        scdb_source_id INTEGER NOT NULL, scdb_case_id TEXT NOT NULL, scdb_docket_id TEXT NOT NULL,
+        prior_status TEXT NOT NULL, prior_candidates TEXT NOT NULL, method TEXT NOT NULL, evidence TEXT NOT NULL,
+        PRIMARY KEY(kind,record_id),
+        FOREIGN KEY(scdb_source_id,scdb_case_id) REFERENCES case_sources(source_id,source_case_id)
+    ) WITHOUT ROWID""")
+    db.execute("INSERT INTO research_match_evidence SELECT * FROM temp.verified_gaps WHERE true ON CONFLICT(kind,record_id) DO NOTHING")
+    for left,right in (("temp.verified_gaps","research_match_evidence"),("research_match_evidence","temp.verified_gaps")):
+        require(not db.execute(f"SELECT * FROM {left} EXCEPT SELECT * FROM {right} LIMIT 1").fetchone(),
+                "Persisted matching evidence differs from the source rows")
+    if not existing:
+        return
+    changed_opinions = 0
+    for table in sorted(CASE_TABLES):
+        key = KEYS[table][0]
+        # Only promote the exact prior state. The full validator checks every row afterwards.
+        changed = db.execute(f"""UPDATE research_{table} AS r SET atlas_case_id=g.case_id,
+            atlas_match_status='Matched',candidate_case_ids=cast(g.case_id AS TEXT) FROM temp.verified_gaps g
+            WHERE g.kind=? AND g.record_id=r.{key} AND r.atlas_case_id IS NULL
+            AND r.atlas_match_status=g.prior_status AND r.candidate_case_ids=g.prior_candidates""", (table,)).rowcount
+        if table == "opinions":
+            changed_opinions = changed
+        if changed:
+            print(f"New links in {table}: {changed:,}", flush=True)
+    if changed_opinions:
+        db.execute("""INSERT INTO case_citations(citing_case_id,cited_case_id,source_id,locator)
+            SELECT DISTINCT e.citing_case_id,e.cited_case_id,e.source_id,? FROM research_precedent_evidence e
+            WHERE EXISTS (SELECT 1 FROM temp.verified_gaps g WHERE g.kind='opinions'
+                       AND g.record_id IN (e.citing_opinion_id,e.cited_opinion_id))
+            ON CONFLICT(citing_case_id,cited_case_id,source_id,locator,opinion_role) DO NOTHING""", (PAIR_LOCATOR,))
+
+
 def validate(db, schemas, existing):
     for table, cols in schemas.items():
         actual = scalar(db, f"SELECT count(*) FROM research_{table}")
@@ -188,17 +204,19 @@ def merge(path, stage, backup=None, check_handoff=False):
                 require(actual == expected, f"{table}: expected {expected:,} staged rows, found {actual:,}")
             print("Verified record totals for all seven staged archives.", flush=True)
         existing = bool(scalar(db, "SELECT count(*) FROM main.sqlite_schema WHERE name='research_source_ids'"))
-        if backup and not existing:
-            with closing(sqlite3.connect(uri(path), uri=True)) as reader:
-                snapshot(reader, backup)
         before = tuple(scalar(db, f"SELECT count(*) FROM {t}") for t in ("cases","votes","senate_nominations"))
         print("Checking case and nomination matches...", flush=True)
         prepare_matches(db)
+        first_gap_pass = not scalar(db, "SELECT count(*) FROM main.sqlite_schema WHERE name='research_match_evidence'")
+        if backup and (not existing or first_gap_pass):
+            with closing(sqlite3.connect(uri(path), uri=True)) as reader:
+                snapshot(reader, backup)
         if not existing:
             for table, cols in schemas.items():
                 print(f"Importing {table}...", flush=True)
                 copy_table(db, table, cols)
             add_navigation(db)
+        apply_gap_matches(db, existing)
         if check_handoff:
             apply_reviews(db)
         print("Verifying records, case links, citation pairs and SQLite integrity...", flush=True)

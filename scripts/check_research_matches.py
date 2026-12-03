@@ -3,10 +3,11 @@ import argparse
 import json
 import re
 import sqlite3
-from collections import Counter, defaultdict
+from collections import defaultdict
 from contextlib import closing
 from pathlib import Path
 
+from additional_case_matches import confirm_gaps
 from pilot_case_matches import PROJECT, REVIEWED_MATCH_TYPES, TABLES, TARGETS, identify, title, uri, verify_nominations
 
 CATEGORIES = ("Matched", "Multiple", "Review", "No candidate")
@@ -117,6 +118,25 @@ def match_records(db, source, table, lookup, pk, idx, anchors):
         yield row[pk], *result
 
 
+def prepare_matches(db):
+    db.execute("CREATE TEMP TABLE research_pilot_cases(id,scdb,name,docket,date,cite,url)")
+    db.execute("""CREATE TEMP TABLE research_pilot_nomination_links(
+        nomination PRIMARY KEY,source,locator,atlas_source,atlas_row,UNIQUE(atlas_source,atlas_row))""")
+    db.execute("CREATE TEMP TABLE research_pilot_review(source,record_id,scdb,reason)")
+    anchors = {t.scdb: (identify(db, t), t) for t in TARGETS}
+    idx = indexes(db)
+    db.execute("""CREATE TEMP TABLE expected_matches(
+        kind TEXT,record_id TEXT,status TEXT,case_id INTEGER,candidates TEXT,
+        PRIMARY KEY(kind,record_id)) WITHOUT ROWID""")
+    for source, (table, lookup, key) in TABLES.items():
+        rows = match_records(db, source, table, lookup, key, idx, anchors)
+        db.executemany("INSERT INTO expected_matches VALUES (?,?,?,?,?)",
+                       ((table, record, status, case_id, ",".join(map(str, sorted(candidates))))
+                        for record, status, case_id, candidates in rows))
+    confirm_gaps(db)
+    verify_nominations(db)
+
+
 def report(atlas, stage):
     with closing(sqlite3.connect(uri(atlas), uri=True)) as db:
         db.execute("ATTACH DATABASE ? AS stage", (uri(stage),))
@@ -124,36 +144,24 @@ def report(atlas, stage):
             raise ValueError("Unknown research staging version")
         db.row_factory = sqlite3.Row
         db.execute("BEGIN")
-        # The pilot helpers write only to these temporary tables during the check.
-        db.execute("CREATE TEMP TABLE research_pilot_cases(id,scdb,name,docket,date,cite,url)")
-        db.execute("CREATE TEMP TABLE research_pilot_nomination_links(nomination,source,locator,atlas_source,atlas_row)")
-        db.execute("CREATE TEMP TABLE research_pilot_review(source,record_id,scdb,reason)")
-        anchors = {t.scdb: (identify(db, t), t) for t in TARGETS}
         print("Reading Atlas and staging in read-only mode. Building case indexes...", flush=True)
-        idx = indexes(db)
+        prepare_matches(db)
         print(f"{'Source':<25} {'Total':>10}" + "".join(f"{c:>15}" for c in CATEGORIES), flush=True)
-        opinions = {}
-        for source, (table, lookup, pk) in TABLES.items():
-            counts = Counter()
-            for record_id, status, cid, _ in match_records(db, source, table, lookup, pk, idx, anchors):
-                counts[status] += 1
-                if table == "opinions" and cid is not None:
-                    opinions[record_id] = cid
-            print(f"{KINDS[table]:<25} {sum(counts.values()):>10,}" +
-                  "".join(f"{counts[c]:>15,}" for c in CATEGORIES), flush=True)
-        verify_nominations(db)
+        for table,label in KINDS.items():
+            counts = dict(db.execute("SELECT status,count(*) FROM expected_matches WHERE kind=? GROUP BY status", (table,)))
+            print(f"{label:<25} {sum(counts.values()):>10,}" +
+                  "".join(f"{counts.get(c,0):>15,}" for c in CATEGORIES), flush=True)
         matched = db.execute("SELECT count(*) FROM temp.research_pilot_nomination_links").fetchone()[0]
         review = db.execute("SELECT count(*) FROM temp.research_pilot_review").fetchone()[0]
         print(f"Senate nominations: {matched:,} link to existing nominations; {review:,} require review.")
-        edges = Counter()
-        for a, b in db.execute("SELECT citing_opinion_id,cited_opinion_id FROM stage.case_citations"):
-            left, right = opinions.get(a), opinions.get(b)
-            if left is not None and right is not None:
-                edges["same" if left == right else "both"] += 1
-            else:
-                edges["incomplete"] += 1
-        print(f"Citation edges: {edges['both']:,} link two distinct matched cases; {edges['same']:,} within one case; "
-              f"{edges['incomplete']:,} with one or both ends unresolved.")
+        both,same,unresolved = db.execute("""SELECT
+            count(CASE WHEN a.case_id<>b.case_id THEN 1 END),
+            count(CASE WHEN a.case_id=b.case_id THEN 1 END),
+            count(CASE WHEN a.case_id IS NULL OR b.case_id IS NULL THEN 1 END)
+            FROM stage.case_citations e LEFT JOIN expected_matches a ON a.kind='opinions' AND a.record_id=e.citing_opinion_id
+            LEFT JOIN expected_matches b ON b.kind='opinions' AND b.record_id=e.cited_opinion_id""").fetchone()
+        print(f"Citation edges: {both:,} link two distinct matched cases; {same:,} within one case; "
+              f"{unresolved:,} with one or both ends unresolved.")
 
 
 if __name__ == "__main__":

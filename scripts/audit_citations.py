@@ -100,6 +100,19 @@ def audit(db):
         total, gaps = db.execute(f"""SELECT count(*),coalesce(sum({' OR '.join(conditions)}),0)
             FROM research_{table} r LEFT JOIN research_source_ids i USING(source_key)""", (source_pattern,)).fetchone()
         check(f"research_{table}: source and record locators in {total:,} rows", gaps)
+    if n("SELECT count(*) FROM sqlite_schema WHERE name='research_match_evidence'"):
+        total = n("SELECT count(*) FROM research_match_evidence")
+        check(f"Source records and original SCDB dockets for {total:,} additional case links", n("""
+            WITH dockets AS (
+                SELECT source_id,caseId,docketId FROM scdb_raw GROUP BY 1,2,3 UNION
+                SELECT source_id,source_case_id,json_extract(record_json,'$.docketId') FROM scdb_case_only_raw)
+            SELECT count(*) FROM research_match_evidence g
+            LEFT JOIN case_sources cs ON (cs.source_id,cs.source_case_id)=(g.scdb_source_id,g.scdb_case_id)
+            LEFT JOIN dockets d ON (d.source_id,d.caseId,d.docketId)=(g.scdb_source_id,g.scdb_case_id,g.scdb_docket_id)
+            WHERE cs.case_id IS NOT g.case_id OR d.docketId IS NULL OR NOT json_valid(g.evidence) OR trim(g.method)=''
+                OR NOT EXISTS (SELECT 1 FROM research_case_links l
+                    WHERE l.record_table=g.kind AND l.record_id=g.record_id AND l.atlas_case_id=g.case_id
+                    AND l.atlas_match_status='Matched')"""))
     check("Database foreign keys, including opinion, transcript and brief parent records",
           sum(1 for _ in db.execute("PRAGMA foreign_key_check")))
     # Locate the quoted citation in the exact direction and role column of the Congress export.
