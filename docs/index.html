@@ -11,8 +11,13 @@
     <link rel="stylesheet" href="catalog/catalog.css?v=10">
     <script defer src="catalog/portraits.js?v=1"></script>
     <script defer src="catalog/citations.js?v=1"></script>
-    <script defer src="catalog/catalog.js?v=11"></script>
     <link rel="stylesheet" href="catalog/history.css?v=1">
+    <script defer src="catalog/appointments.js"></script>
+    <script defer src="catalog/parties.js?v=1"></script>
+    <link rel="stylesheet" href="catalog/atlas2.css?v=1">
+    <script defer src="catalog/atlas2.js?v=1"></script>
+    <script defer src="catalog/explore.js?v=1"></script>
+    <script defer src="catalog/catalog.js?v=12"></script>
 </head>
 <body>
     <a class="skip-link" href="#content">Skip to content</a>
@@ -21,7 +26,7 @@
             <div class="container-xl nav-inner">
                 <a class="brand" href="index.html" aria-label="SCOTUS Atlas home">SCOTUS <span>Atlas</span></a>
                 <nav aria-label="Main navigation">
-                    <a class="nav-library" href="index.html" aria-current="page">Cases</a>
+                    <a class="nav-library" href="index.html?browse=1" aria-current="page">Cases</a>
                     <a href="justices.html">Justices</a>
                     <a href="presidents.html">Presidents</a>
                     <a href="history.html">Court History</a>
@@ -30,7 +35,7 @@
         </header>
         <main id="content" class="page-wrapper">
           <div class="reader-masthead"><div class="container-xl">
-            <a id="back" class="back-link" href="./" hidden>← All cases</a>
+            <a id="back" class="back-link" href="?browse=1" hidden>← All cases</a>
             <h1 id="title">Cases</h1>
             <p id="scope" hidden></p>
             <form id="filters" role="search" hidden>
@@ -60,16 +65,30 @@
                     <label>Disposition<select class="form-select" form="filters" id="result"><option value="">All dispositions</option></select></label>
                     <label>Decision type<select class="form-select" form="filters" id="type"><option value="">All types</option></select></label>
                     <label>Vote split<select class="form-select" form="filters" id="split"><option value="">All splits</option></select></label>
+                    <label>Tally consistency<select class="form-select" form="filters" id="consistent"><option value="">Any record</option><option value="1">Identical known split across records</option></select></label>
                     <label>Justice<select class="form-select" form="filters" id="justice"><option value="">Any recorded voter</option></select></label>
                     <label>Recorded vote<select class="form-select" form="filters" id="position"><option value="">Any position</option></select></label>
                     <label>Materials<select class="form-select" form="filters" id="material"><option value="">All cases</option></select></label>
-                    <p>Issue, disposition and vote filters must match the same record. Select a justice to filter their vote. Materials apply to the whole case. Missing or uncertain tallies are excluded from vote splits.</p>
+                    <label>Opinion or judgment writer<select class="form-select" id="writer" form="filters"><option value="">Any writer</option></select></label>
+                    <label>Originating court<select class="form-select" id="origin" form="filters"><option value="">All origins</option></select></label>
+                    <label>Court under review<select class="form-select" id="reviewed" form="filters"><option value="">All courts</option></select></label>
+                    <label>Second justice<select class="form-select" id="second" form="filters"><option value="">Any recorded voter</option></select></label>
+                    <label>Vote relationship<select class="form-select" id="alignment" form="filters"><option value="">Any vote</option><option value="same">Same side</option><option value="opposite">Opposite sides</option></select></label>
+                    <label>Additional issue area<select class="form-select" id="also" form="filters"><option value="">No additional issue</option></select></label>
+                    <label>Decided from<input class="form-control" type="date" id="from" form="filters"></label>
+                    <label>Decided through<input class="form-control" type="date" id="to" form="filters"></label>
+                    <label>Argument date<input class="form-control" type="date" id="argued" form="filters"></label>
+                    <label>Minimum vote margin<input class="form-control" type="number" id="min" min="0" max="12" form="filters"></label>
+                    <label>Maximum vote margin<input class="form-control" type="number" id="max" min="0" max="12" form="filters"></label>
+                    <label>Exclude words<input class="form-control" id="exclude" form="filters"></label>
+                    <p>Use quotation marks for an exact phrase. Issue areas are combined with “or”. Vote relationships use majority or plurality and dissent codes only. Issue, disposition and vote filters must match the same record. Select a justice to filter their vote. Materials apply to the whole case. Missing or uncertain tallies are excluded from vote splits.</p>
                 </div>
                 <div id="applied" hidden>
                     <div id="chips" role="group" aria-label="Applied filters"></div>
                     <button type="reset" form="filters" id="clear">Clear all</button>
                 </div>
               </section>
+              <div class="v-tools" id="case-tools"></div>
               <div class="result-tools">
                 <p id="count" role="status" tabindex="-1"></p>
                 <label>Sort by<select id="sort" class="form-select" form="filters">

@@ -92,6 +92,7 @@ function snapshot() {
         .sort((a,b)=>b.chief-a.chief || a.from.localeCompare(b.from));
     const chief=members.find(s=>s.chief);
     sub(pretty(day));
+    out.append(Atlas.actions("Court on "+pretty(day)));
     const info=node("p","","study-meta");
     info.append(fmt(members.length)+(members.length===1?" justice":" justices")," · ",
         chief?anchor(chief.era+" Court","?era="+chief.era):"No sitting Chief Justice recorded");
@@ -149,6 +150,7 @@ async function presidentPage() {
     if(!list.length)text.append(node("p","No appointee took office under this president."));
     if(p.party.note)text.append(node("p",p.party.note[0]),anchor("Party history",p.party.note[1]));
     if(p.name==="William Howard Taft")text.append(person(chiefs.find(s=>s.name===p.name)));
+    Explore.president(p,out);
     if(list.length)sub("In order of judicial oath");
     for(const s of list) {
         const seats=lineFor(s).seats,prev=seats[seats.indexOf(s)-1];
@@ -222,6 +224,7 @@ function eraOrTerm(cases,terms,isEra) {
     title(isEra?era.era+" Court":term+" term",isEra?"Chief Justice "+era.name+" · "+period(era):
         "Recorded decisions from "+pretty(start)+" to "+pretty(end));
     control.append(anchor("Filter these cases →","index.html?"+(isEra?"court="+era.era:"term="+term)));
+    out.append(Atlas.actions($("heading").textContent,isEra?null:"term",term));
     if(isEra) row(era,out,"Chief Justice");
     else for(const key of keys)out.append(anchor(key+" Court →","?era="+key),"  ");
     let zero=0,divided=0;

@@ -196,6 +196,9 @@ async function profile(j) {
         if (s.role === "Chief Justice") block.append(" · ", link("Explore era", "history.html?era=" + encodeURIComponent(j.roster.split(",")[0])));
         byId("service").append(block);
     }
+    const analytics = el("div","");
+    byId("service").after(analytics);
+    Explore.justice(Atlas.people.get(j.id),analytics);
     const select = byId("term"), status = byId("status"), cases = byId("cases");
     const related = el("div", "", "history-links");
     const termPage = link("Explore term", "history.html?term=all");

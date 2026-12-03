@@ -29,6 +29,22 @@ function textView(panel,payload) {
     const jump=add(tools,"button","Next match");
     const status=add(panel,"p","");status.setAttribute("role","status");
     const body=add(panel,"article","");body.className="opinion-text";
+    const highlights=()=>Atlas.read("marks-"+id,[]);
+    const mark=Atlas.button("Highlight selection",()=>{
+        const selection=window.getSelection();
+        const quote=selection.toString().trim();
+        if(!quote||!body.contains(selection.anchorNode)||!body.contains(selection.focusNode)){
+            status.textContent="Select text in this opinion first.";return;
+        }
+        const currentMarks=highlights();
+        if(!currentMarks.some(m=>m.sheet===current&&m.text===quote))currentMarks.push({sheet:current,text:quote});
+        if(Atlas.write("marks-"+id,currentMarks)){render();Atlas.save("Opinion · "+payload.citation,undefined,quote);}
+    });
+    const clear=Atlas.button("Clear page highlights",()=>{
+        Atlas.write("marks-"+id,highlights().filter(m=>m.sheet!==current));render();
+    });
+    mark.onmousedown=e=>e.preventDefault();
+    tools.append(mark,clear);
     function render(step=0) {
         const q=input.value.trim().toLowerCase();
         const matches=pages.flatMap((p,i)=>q&&p.toLowerCase().includes(q)?[i+1]:[]);
@@ -39,13 +55,22 @@ function textView(panel,payload) {
         const page=pages[current-1];
         status.textContent="PDF page "+current+" of "+pages.length+(q?" · "+matches.length+" matching pages":"");
         body.replaceChildren();
+        const terms=highlights().filter(m=>m.sheet===current).map(m=>m.text.toLowerCase());
+        clear.hidden=!terms.length;
+        if(q)terms.push(q);
         let offset=0;
         const lower=page.toLowerCase();
-        let pos;
-        while(q && (pos=lower.indexOf(q,offset))!==-1) {
-            body.append(page.slice(offset,pos));add(body,"mark",page.slice(pos,pos+q.length));offset=pos+q.length;
+        while(offset<page.length){
+            let pos=page.length,len=0;
+            for(const term of terms){
+                const hit=lower.indexOf(term,offset);
+                if(term && hit>=0 && hit<pos){pos=hit;len=term.length;}
+            }
+            body.append(page.slice(offset,pos));
+            if(len)add(body,"mark",page.slice(pos,pos+len));
+            offset=pos+len;
         }
-        body.append(page.slice(offset)||(!page?"No extractable text on this page. Check the PDF.":""));
+        if(!page)body.append("No extractable text on this page. Check the PDF.");
         params.set("sheet",current);
         if(input.value)params.set("find",input.value);else params.delete("find");
         history.replaceState(null,"","?"+params);
@@ -74,6 +99,7 @@ async function start() {
     get("heading").textContent=doc.cite;
     add(get("control"),"a","Open official PDF ↗",doc.pdf);
     if(doc.record)add(get("control"),"a","GovInfo record ↗",doc.record);
+    out.append(Atlas.actions("Opinion · "+doc.cite));
     const panel=add(out,"section","");
     const payload=await read("catalog/data/opinions/"+id+".json").catch(()=>null);
     const available=payload?.case===id && payload.source===doc.pdf && payload.pages?.length;

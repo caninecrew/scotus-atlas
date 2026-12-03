@@ -32,7 +32,7 @@ function normalize(value) {
 }
 
 async function browse() {
-    const [index, facets] = await Promise.all([loadJson("index"), loadJson("filters").catch(() => null)]);
+    const [index, facets] = await Promise.all([Atlas.json("index"), Atlas.json("filters").catch(() => null)]);
     const ready = !!facets && index.every(([id]) => facets.cases?.[id]);
     const cases = index.map(([id, name, date, docket, citations]) => {
         const [materials, groups] = ready ? facets.cases[id] : [0, []];
@@ -41,7 +41,7 @@ async function browse() {
             search: normalize([id, name, date, docket, ...citations].join(" "))};
     });
     const q = byId("q"), sort = byId("sort"), more = byId("more");
-    const filters = [...byId("case-filters").querySelectorAll("select")];
+    const filters = [...byId("case-filters").querySelectorAll("select,input")];
     const fields = [q, ...filters, sort];
     const number = n => n.toLocaleString("en-US");
     const add = (id, key, label) => byId(id).add(new Option(label, key));
@@ -77,6 +77,17 @@ async function browse() {
     for (const [id, name] of [...justiceLookup].sort((a,b) => surname(a[1]).localeCompare(surname(b[1])) || a[1].localeCompare(b[1]))) {
         add("justice", id, name);
     }
+    for (const id of ["writer","second","also"]) {
+        const source = byId(id === "also" ? "issue" : "justice");
+        for (const o of [...source.options].slice(1)) add(id,o.value,o.text);
+    }
+    for (const label of [...(facets?.courts || [])].sort()) {
+        for (const id of ["origin","reviewed"]) add(id,label,label);
+    }
+    if (ready && facets.version !== 2) {
+        for (const id of ["origin","reviewed","writer","argued"]) byId(id).disabled = true;
+        byId("advanced").append(element("p","Rebuild the filter index for author, court and argument filters."));
+    }
     function showMore(open) {
         byId("advanced").hidden = !open;
         more.setAttribute("aria-expanded", String(open));
@@ -90,9 +101,9 @@ async function browse() {
     }
     for (const field of fields) {
         field.value = params.get(field.id) || "";
-        if (field !== q && field.selectedIndex < 0) field.selectedIndex = 0;
+        if (field.tagName === "SELECT" && field.selectedIndex < 0) field.selectedIndex = 0;
     }
-    showMore(ready && filters.slice(4).some(field => field.value));
+    showMore(ready && (params.has("advanced") || filters.slice(4).some(field => field.value)));
     byId("scope").textContent = number(cases.length) + " Supreme Court cases · " + years.at(-1) + "–" + years[0];
     let page = Math.floor(Number(params.get("page"))) || 1;
     const collator = new Intl.Collator("en-US", {sensitivity: "base", numeric: true});
@@ -101,6 +112,8 @@ async function browse() {
     function render() {
         byId("position").disabled = !byId("justice").value;
         if (byId("position").disabled) byId("position").value = "";
+        byId("alignment").disabled = !byId("justice").value || !byId("second").value;
+        if (byId("alignment").disabled) byId("alignment").value = "";
         const state = new URLSearchParams();
         const chips = byId("chips");
         chips.replaceChildren();
@@ -108,7 +121,7 @@ async function browse() {
             if (!field.value || (field === sort && field.value === "newest")) continue;
             state.set(field.id, field.value);
             if (field === sort) continue;
-            const text = field === q ? field.value : field.selectedOptions[0].text;
+            const text = field.tagName !== "SELECT" ? field.value : field.selectedOptions[0].text;
             const label = field === q ? "Search" : field.parentElement.firstChild.textContent.trim();
             const chip = element("button", label + " · " + text + " ×");
             chip.type = "button";
@@ -122,19 +135,35 @@ async function browse() {
         }
         byId("applied").hidden = !chips.childElementCount;
         const {term, year, court, issue, result, type, split, justice, position, material} = Object.fromEntries(state);
+        const {writer,origin,reviewed,second,alignment,also,from,to,argued,min,max,exclude} = Object.fromEntries(state);
+        const excluded = normalize(exclude||"").split(" ").filter(Boolean);
+        const exact = [...q.value.matchAll(/"([^"]+)"/g)].map(m=>normalize(m[1]));
         const query = normalize(q.value).replace(/\bu s\b/g, "us");
         const words = query.split(" ").filter(Boolean);
         const caseId = /^(?:scdb\s+)?(\d{4}-\d+)$/i.exec(q.value.trim())?.[1];
         const reporter = /^\d+ us \d+$/.test(query);
         const docketQuery = ready && (/^no\.?\s+\d/i.test(q.value.trim()) || /^\d{1,3}[-–]\d+$/.test(q.value.trim()))
             ? query.replace(/^no /, "") : "";
-        const groupFilter = court || issue || result || type || split || justice || docketQuery;
+        const groupFilter = court || issue || result || type || split || justice || docketQuery || writer || second || also || origin || reviewed || argued || min || max;
         const outcomeLabel = byId("result").selectedOptions[0].text;
         function matches(c, g) {
             // Same order as compact() in scripts/build_case_filters.py.
             const [chief, area, disposition, kind, tally, votes, , docket] = g;
             if (docketQuery && normalize(docket || c.docket || "") !== docketQuery) return false;
-            if (court && chief !== court || issue && area !== issue || type && kind !== type) return false;
+            if (court && chief !== court || (issue || also) && area !== issue && area !== also || type && kind !== type) return false;
+            if (writer && Atlas.canonical(g[8]) !== writer || origin && facets.courts[g[9]] !== origin ||
+                reviewed && facets.courts[g[10]] !== reviewed || argued && g[11] !== argued) return false;
+            if (min || max) {
+                if (!tally) return false;
+                const [yes,no] = tally.split("-").map(Number);
+                if (min && yes-no < +min || max && yes-no > +max) return false;
+            }
+            if (second) {
+                const vote = id => votes.find(v=>Atlas.canonical(Math.floor(v/10))===id)%10;
+                const a=vote(justice), b=vote(second);
+                if (!b || justice===second || alignment && (![1,2].includes(a) || ![1,2].includes(b) ||
+                    (a===b)!==(alignment==="same"))) return false;
+            }
             if (result) {
                 const summary = ruling(c.id, docket || c.docket);
                 if (summary ? summary.result !== outcomeLabel
@@ -157,6 +186,9 @@ async function browse() {
         const ordered = sort.value === "name" ? byName : sort.value === "oldest" ? oldest : cases;
         const hits = [];
         for (const c of ordered) {
+            if (state.has("consistent") && (!c.groups[0]?.[4] || c.groups.some(g=>g[4]!==c.groups[0][4]))) continue;
+            if (from && c.date<from || to && c.date>to || excluded.some(w=>c.search.includes(w)) ||
+                exact.some(w=>!c.search.includes(w))) continue;
             if (term && c.term !== term || year && c.year !== year || material && !(c.materials & +material)) continue;
             if (caseId && c.id !== caseId || reporter && !c.citations.some(value => normalize(value) === query)) continue;
             const unmatched = caseId || reporter || docketQuery ? [] : words.filter(word => !c.search.includes(word));
@@ -165,6 +197,12 @@ async function browse() {
             if ((groupFilter || unmatched.length) && !match) continue;
             hits.push([c, match]);
         }
+        const actions = byId("case-tools");
+        const exportRows = () => hits.map(([c,g])=>[c.id,c.name,c.date,c.term,g?.[7]||c.docket,c.citations.join(" / "),
+            g?.[0],areas[g?.[1]],g?.[4],g?.[6],Atlas.people.get(Atlas.canonical(g?.[8]))?.label]);
+        actions.replaceChildren(Atlas.button("Save search",()=>Atlas.save("Cases · "+(q.value||byId("count").textContent))),
+            Atlas.button("Export CSV",()=>Atlas.csv("atlas-cases",[["Case ID","Name","Date","Term","Docket","Citations","Court","Issue","Vote","Record ID","Writer"],...exportRows()])),
+            Atlas.link("Compare cases","explore.html?view=compare&kind=case"));
         const pages = Math.ceil(hits.length / pageSize) || 1;
         page = Math.min(pages, Math.max(1, page));
         const start = (page - 1) * pageSize;
@@ -209,7 +247,7 @@ async function browse() {
         byId("page").max = pages;
         byId("pages").textContent = "of " + number(pages);
         byId("pager").hidden = pages === 1;
-        history.replaceState(null, "", location.pathname + (state.size ? "?" + state : ""));
+        history.replaceState(null, "", location.pathname + (state.size ? "?" + state : "?browse=1"));
     }
     function resetPage() { page = 1; render(); }
     function changePage(target) {
@@ -470,6 +508,7 @@ function renderGroup(parent, group, entry, names, id) {
     }
     const refs = [entry.citation, group.sctCite, group.ledCite, group.lexisCite].filter(Boolean);
     if (refs.length) facts(parent, [["Citations", refs.join(" · ")]], "references");
+    Explore.related(parent,id,entry,group);
 }
 
 function renderDetails(article, id, entry, data) {
@@ -502,7 +541,9 @@ function renderDetails(article, id, entry, data) {
         label.append(select);
         article.append(label);
     }
-    article.append(content);
+    const tools = Atlas.actions(entry.name || id,"case",id);
+    tools.append(Atlas.button("Export case",()=>Atlas.csv(id,[["Case","Name","Citation","Decision","Record","Docket","Writer","Majority","Minority"],...groups.map(g=>[id,entry.name,entry.citation,entry.date,g.ref,g.docket,g.writer,g.majVotes,g.minVotes])])));
+    article.append(tools,content);
     renderGroup(content, current, entry, data.justices, id);
     const resources = element("div", "");
     resources.className = "case-resources";
@@ -600,7 +641,9 @@ async function readCase(id) {
     byId("status").hidden = true;
 }
 
-const view = params.has("case") ? readCase(params.get("case")) : browse();
-view.catch(() => {
-    byId("status").textContent = "The case data could not be loaded. Refresh the page to try again.";
+const view = params.has("case") ? readCase(params.get("case")) : params.size ? browse() : Explore.home();
+view.catch(error => {
+    console.error(error);
+    const warning = byId("status") || byId("content").appendChild(element("p", ""));
+    warning.textContent = "The case data could not be loaded. Refresh the page to try again.";
 });
