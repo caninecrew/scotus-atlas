@@ -18,6 +18,18 @@
 
 Copy the address bar to share a filtered view. The official [U.S. Reports](https://www.supremecourt.gov/opinions/USReports.aspx) are linked in the site footer.
 
+## Learn with the collection
+
+Start at [Learn](https://scotus.samuelrumbley.com/learn.html) for daily selections and two “You be the justice” exercises using the published Riley and Carpenter guides. A personal choice in these exercises is ungraded. The decision and a link to the full record appear after choosing.
+
+- [Practice](https://scotus.samuelrumbley.com/learn.html?view=practice) offers quizzes and flashcards. Filter by term or issue, select **Study results** in Cases, or study saved case collections from My research. A session may be shorter than requested when the selection has few unambiguous answers. Changes to practice settings start a fresh session.
+- [My progress](https://scotus.samuelrumbley.com/learn.html?view=progress) keeps up to 2,000 answers and card reviews in this browser. Choices in the case guides are stored separately. Quiz accuracy excludes self-rated flashcards. The latest study results set is replaced each time you select **Study results**.
+- [Court in motion](https://scotus.samuelrumbley.com/learn.html?view=bench) uses year-end snapshots and recorded service dates. [Justice careers](https://scotus.samuelrumbley.com/learn.html?view=career) breaks down votes by term and subject. [Voting connections](https://scotus.samuelrumbley.com/learn.html?view=votes) links pair statistics to the underlying votes. A coalition requires a divided case, complete majority and dissent codes matching each tally and a consistent majority across records.
+- [Case trends](https://scotus.samuelrumbley.com/learn.html?view=trends) and [Records](https://scotus.samuelrumbley.com/learn.html?view=records) use represented terms and published voting records. [Geography](https://scotus.samuelrumbley.com/learn.html?view=places) uses a schematic tile map. It assigns cases only when the recorded court explicitly identifies the jurisdiction. Appointed-from locations do not identify birthplaces.
+- [Opinions and citations](https://scotus.samuelrumbley.com/learn.html?view=opinions) searches the published documents identified as sources in the references index. A search checks the case ID and official PDF URL before using a document. Select a match to open the page in the reader. Check the original PDF for OCR and layout errors. Reviewed descriptions and automatically detected references are listed separately.
+
+The learning pages use the existing version 2 catalog and published opinion files. No migration, new dataset or PDF processing is needed. Search fetches published texts on demand. Revisit indexing and pagination before expanding to a large opinion corpus.
+
 ## Reading the data
 
 A case can have several dockets or voting records. Issue, disposition and vote filters must match a single record. Materials are linked to the case as a whole. Coverage varies by source and term. For example, a missing oral argument link does not establish that a case was decided without argument.

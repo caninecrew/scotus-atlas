@@ -202,7 +202,11 @@ async function browse() {
             g?.[0],areas[g?.[1]],g?.[4],g?.[6],Atlas.people.get(Atlas.canonical(g?.[8]))?.label]);
         actions.replaceChildren(Atlas.button("Save search",()=>Atlas.save("Cases · "+(q.value||byId("count").textContent))),
             Atlas.button("Export CSV",()=>Atlas.csv("atlas-cases",[["Case ID","Name","Date","Term","Docket","Citations","Court","Issue","Vote","Record ID","Writer"],...exportRows()])),
-            Atlas.link("Compare cases","explore.html?view=compare&kind=case"));
+            Atlas.link("Compare cases","explore.html?view=compare&kind=case"),
+            Atlas.button("Study results",()=>{
+                if(!hits.length)return;
+                if(Atlas.write("study-results",hits.map(([c])=>c.id)))location.href="learn.html?view=practice&results=1&mode=cards";
+            }));
         const pages = Math.ceil(hits.length / pageSize) || 1;
         page = Math.min(pages, Math.max(1, page));
         const start = (page - 1) * pageSize;
@@ -466,6 +470,21 @@ function renderGroup(parent, group, entry, names, id) {
         block.append(pdf ? link(summary.cite, pdf + "#page=" + summary.page) : summary.cite,
             " · ", link(summary.label, "?case=" + summary.related));
     }
+    const study=element("div","");
+    study.className="v-tools";
+    const toggle=Atlas.button("",()=>{
+        if(params.has("quick"))params.delete("quick");else params.set("quick","1");
+        window.history.replaceState(null,"","?"+params);update();
+    });
+    const update=()=>{
+        const quick=params.get("quick")==="1";
+        toggle.textContent=quick?"Full research":"Quick read";
+        for(const el of parent.querySelectorAll(".case-columns,.references,.v-related"))el.hidden=quick;
+        parent.closest("article").classList.toggle("quick-read",quick);
+    };
+    study.append(toggle,link("Test yourself","learn.html?view=practice&case="+id),
+        link("Trace citations","learn.html?view=opinions&case="+id));
+    parent.append(study);
     const columns = document.createElement("div");
     columns.className = "case-columns";
     parent.append(columns);
@@ -509,6 +528,7 @@ function renderGroup(parent, group, entry, names, id) {
     const refs = [entry.citation, group.sctCite, group.ledCite, group.lexisCite].filter(Boolean);
     if (refs.length) facts(parent, [["Citations", refs.join(" · ")]], "references");
     Explore.related(parent,id,entry,group);
+    update();
 }
 
 function renderDetails(article, id, entry, data) {
@@ -611,6 +631,7 @@ async function readCase(id) {
     const results = new URLSearchParams(params);
     results.delete("case");
     results.delete("record");
+    results.delete("quick");
     if (results.size) {
         byId("back").href = "?" + results;
         byId("back").textContent = "← Back to results";

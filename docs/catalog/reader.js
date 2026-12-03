@@ -87,6 +87,8 @@ async function start() {
     if(!c)throw new Error("Case unavailable");
     const back=new URLSearchParams(params);
     for(const key of ["sheet","find","pdf"])back.delete(key);
+    add(get("views"),"a","Search opinions","learn.html?view=opinions");
+    add(get("views"),"a","Trace citations","learn.html?view=opinions&case="+encodeURIComponent(id));
     add(get("views"),"a","← Case record","index.html?"+back);
     get("heading").textContent=c.citation||"Opinion reader";
     get("subtitle").textContent=(c.name||id)+" · "+c.date;

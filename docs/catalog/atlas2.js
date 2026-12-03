@@ -23,7 +23,7 @@ const Atlas = (() => {
     for(const p of presidents) for(const [name,role,start,end,roster,code,state] of p.seats) {
         const id=canonical(code);
         if(!people.has(id)) people.set(id,{name,id,roster,seats:[]});
-        const s={p,id,name,role,start,end,state,from:dayOf(start),to:dayOf(end),chief:role==="Chief Justice"};
+        const s={p,id,code,name,role,start,end,state,roster,from:dayOf(start),to:dayOf(end),chief:role==="Chief Justice"};
         seats.push(s);people.get(id).seats.push(s);
     }
     seats.sort((a,b)=>a.from-b.from);
@@ -141,7 +141,57 @@ const Atlas = (() => {
     document.documentElement.style.fontSize=size.value+"%";
     panel.append(theme,size);
     const searchBtn=button("Search",search,"v-find");searchBtn.title="Search Atlas ( / )";
-    nav.append(link("Statistics","explore.html?view=stats"),menu,searchBtn);
+    const learn=link("Learn","learn.html");
+    if(location.pathname.endsWith("/learn.html"))learn.setAttribute("aria-current","page");
+    nav.append(link("Statistics","explore.html?view=stats"),learn,menu,searchBtn);
+    const stats=nav.querySelector('a[href$="view=stats"]');
+    if(location.pathname.endsWith("/explore.html")&&["stats",null].includes(new URLSearchParams(location.search).get("view")))stats.setAttribute("aria-current","page");
+    const toggle=button("Menu",()=>setNav(!nav.classList.contains("is-open")),"site-toggle");
+    nav.id="site-navigation";
+    toggle.setAttribute("aria-controls",nav.id);
+    function setNav(open){
+        nav.classList.toggle("is-open",open);
+        toggle.setAttribute("aria-expanded",String(open));
+        toggle.textContent=open?"Close menu":"Menu";
+        if(!open)menu.open=false;
+    }
+    setNav(false);nav.before(toggle);
+    const guide=document.querySelector(".opinion-card .prose");
+    if(guide){
+        const file=location.pathname.split("/").pop(),title=document.querySelector("h1").textContent;
+        const id=file.startsWith("riley-")?"2013-065":"2017-021";
+        const wrap=node("div","","guide-choice"),options=node("div","","v-tools");
+        const answer=guide.querySelectorAll(":scope > h2")[1];
+        const result=node("div");
+        while(answer.nextSibling)result.append(answer.nextSibling);
+        result.prepend(answer);guide.append(wrap,result);
+        const studying=new URLSearchParams(location.search).has("decide");
+        result.hidden=studying;
+        const record=link("Full case record",caseURL(id));
+        function decide(choice){
+            const item={title,day:today,answer:choice,url:"cases/"+file};
+            write("reflections",[item,...read("reflections").filter(r=>r.url!==item.url)]);
+            wrap.replaceChildren(node("p","You chose “"+choice+"”. Compare your reasoning with the Court’s decision."),record,
+                node("span"," · "),link("Study progress","learn.html?view=progress"));
+            result.hidden=false;answer.tabIndex=-1;answer.focus();
+        }
+        if(studying){
+            for(const label of ["Yes","No","It depends"])options.append(button(label,()=>decide(label)));
+            wrap.append(node("p","How would you decide? Your choice stays in this browser and is ungraded."),options);
+        }else{
+            options.append(record,link("You be the justice","cases/"+file+"?decide=1"));
+            wrap.append(options);
+        }
+    }
+    document.addEventListener("keydown",e=>{
+        if(e.key==="Escape"&&nav.classList.contains("is-open")&&!menu.open&&!document.querySelector("dialog[open]")){
+            setNav(false);toggle.focus();
+        }
+    });
+    document.addEventListener("click",e=>{
+        if(!nav.contains(e.target)&&e.target!==toggle)setNav(false);
+    });
+    panel.prepend(link("Search opinions","learn.html?view=opinions"),link("Historical records","learn.html?view=records"));
     const foot=document.querySelector(".footer-inner");
     foot.firstElementChild.replaceWith(link("About Atlas","explore.html?view=about"));
     foot.append(link("Sources & coverage","explore.html?view=sources"),button("Back to top ↑",()=>window.scrollTo(0,0)));

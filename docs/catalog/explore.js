@@ -28,6 +28,7 @@ const Explore = (() => {
     }
     function select(label,items,value,fn) {
         const s=n("select","","form-select");
+        s.setAttribute("aria-label",label);
         for(const [id,text] of items)s.add(new Option(text,id));
         if(items.some(([id])=>String(id)===String(value)))s.value=value;
         s.onchange=()=>fn(s.value);
@@ -90,6 +91,9 @@ const Explore = (() => {
         if(onDay.length)history.append(listing(onDay,3));
         if(history.children.length===1)history.append(sub("No indexed decisions or judicial oaths on this date."));
         body.append(pair(block("Recent decisions",listing(cases,4),a("All cases →","?browse=1")),history));
+        body.append(block("Learn about the Court",tools(a("Today’s case and justice","learn.html"),
+            a("Take a quiz","learn.html?view=practice"),a("Explore voting patterns","learn.html?view=votes"),
+            a("Search published opinions","learn.html?view=opinions"))));
         const featured=["1953-069","1965-122","1967-043","2017-021"].map(id=>cases.find(c=>c.id===id)).filter(Boolean);
         body.append(pair(block("Selected decisions",listing(featured)),block("Research tools",row("Compare two records","explore.html?view=compare","Cases, justices, presidents or terms"),row("Voting agreement","explore.html?view=matrix","Compare justices who served together"),row("Service timeline","explore.html?view=timeline"),row("My research","explore.html?view=saved"))));
         if(read("recent").length)body.append(block("Recently viewed",...read("recent").slice(0,5).map(r=>row(r.title,r.url))));
@@ -162,7 +166,8 @@ const Explore = (() => {
             const folds=full("details","v-fold",n("summary","Fellow justices · "+peersList.length),...peersList.map(x=>a(x.label,ju(x.id))));
             const byTerm=tally(d.terms).sort(([a],[b])=>b.localeCompare(a));
             const chart=full("details","v-fold",n("summary","Cases by term"),bars(byTerm.map(([t,count])=>[t,count,"index.html?justice="+j.id+"&term="+t])));
-            detail.append(stats,pair(role,issue),folds,chart);
+            detail.append(stats,tools(a("Explore voting partners and opponents","learn.html?view=votes&id="+j.id),
+                a("Career by term and subject","learn.html?view=career&id="+j.id)),pair(role,issue),folds,chart);
         }catch(e){fail(detail,e);}
     }
     function presStats(p) {
@@ -174,6 +179,7 @@ const Explore = (() => {
         const list=seats.filter(s=>s.p===p);
         parent.append(actions(p.name,"president",number(p)),counts(presStats(p)));
         if(list.length) {
+            parent.append(tools(a("Follow the Court over time","learn.html?view=bench&year="+list[0].start.match(/\d{4}/)[0])));
             const duration=sorted(list.map(s=>[s.name+" · "+s.role,s.to-s.from,ju(s.id)]));
             parent.append(block("Time served by appointment",bars(duration,years),sub("Each role is measured from its judicial oath to its end date or today.")));
             const data=[];
@@ -251,6 +257,8 @@ function scopeUI(parent,terms,cases,draw) {
             box.append(pair(issue,split),pair(ranking,trends),pair(block("Dispositions · SCDB",bars(tally(d.results).map(([k,x])=>[outcome[k]||k,x]))),
                 block("Courts under review",bars(tally(d.origins).slice(0,10).map(([k,x])=>[facets.courts[k],x,route("reviewed",facets.courts[k])])))));
         });
+        parent.append(tools(a("Historical rankings","learn.html?view=records"),a("Trends by term","learn.html?view=trends"),
+            a("Voting coalitions","learn.html?view=votes"),a("Court geography","learn.html?view=places")));
         const historic=block("Historical records · all years");
         const totals=tally(cases.map(c=>c.term));
         const divided=terms.map(t=>[t,breakdown(cases.filter(c=>c.term===t)).divided]);
@@ -397,6 +405,7 @@ function compare(parent,{cases,terms}){
             if(!choices.includes(folder))folder="";
             list.append(tools(select("Collection",[["","All collections"],...choices.map(s=>[s,s])],folder,refresh),
                 btn("Export notes",()=>csv("research",[["Collection","Record","Notes","URL"],...saved.map(s=>[s.folder,s.title,s.note,new URL(s.url,location.href).href])]))));
+            if(saved.length)list.append(a("Study saved cases as flashcards","learn.html?view=practice&mode=cards&saved=1"+(folder?"&folder="+encodeURIComponent(folder):"")));
             if(!saved.length)list.append(sub("Choose Save & annotate on a record or Save search on Cases to start a collection."));
             for(const s of saved.filter(r=>!folder||r.folder===folder)){
                 const item=full("div","v-saved",row(s.title,s.url,s.folder),n("p",s.note));
@@ -465,7 +474,7 @@ function compare(parent,{cases,terms}){
         if(key==="about"){
             body.append(block("An interconnected Supreme Court archive",sub("SCOTUS Atlas connects decisions with the justices who heard them and the presidents who appointed them. Use the source links on each record to check the underlying documents."),
                 row("Coverage and methodology","?view=sources"),row("Browse the project on GitHub","https://github.com/caninecrew/scotus-atlas"),row("Report a correction","https://github.com/caninecrew/scotus-atlas/issues/new","Include the record URL and a source.")),
-                block("Release history",sub("2.0 · Global search, comparisons, research collections, statistics and accessibility controls."),sub("Court History · Court snapshots, service lines, voting comparisons and searchable documents.")),
+                block("Release history",sub("2.1 · Guided practice, case studies, opinion search, voting networks, historical trends and a shared mobile menu."),sub("2.0 · Global search, comparisons, research collections, statistics and accessibility controls."),sub("Court History · Court snapshots, service lines, voting comparisons and searchable documents.")),
                 block("Keyboard shortcuts",sub("Press / to search, Escape to close the dialog, and Ctrl+P or Command+P to print. Find text size and dark mode in Research.")));return;
         }
         const wait=n("p","Preparing records…");body.append(wait);
@@ -473,5 +482,6 @@ function compare(parent,{cases,terms}){
         catch(e){wait.remove();fail(body,e);}
     }
     if(location.pathname.endsWith("/explore.html"))start();
-    return {home,justice,president,related};
+    return {home,justice,president,related,load,full,sub,block,tools,pair,counts,bars,row,select,
+        tally,unique,sorted,breakdown,issueNames,outcome,justiceData,pct,years,listing};
 })();
