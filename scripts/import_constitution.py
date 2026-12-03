@@ -7,6 +7,7 @@ import io
 import re
 import sqlite3
 import sys
+import tempfile
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
@@ -57,8 +58,7 @@ EXPORTS = (
 )
 
 
-def parse(path):
-    raw = path.read_bytes()
+def parse(path, raw):
     encoding = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
     reader = csv.reader(io.StringIO(raw.decode(encoding), newline=""), strict=True)
     headers = [" ".join(cell.split()) for cell in next(reader, [])]
@@ -82,7 +82,7 @@ def parse(path):
 
 
 def import_file(db, path):
-    export, digest, rows = parse(path)
+    export, digest, rows = parse(path, path.read_bytes())
     release = f"CONAN-{export.slug}-{digest}"
     source = db.execute("SELECT source_id FROM sources WHERE release_id=?", (release,)).fetchone()
     columns = ", ".join(export.columns)
@@ -159,13 +159,79 @@ def link_precedent_cases(db, source_id, rows):
                       (source_id,)).fetchone()[0]
 
 
+def resume_export(db, export, archive):
+    table_exists = db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?",
+                              (export.table,)).fetchone()
+    if table_exists:
+        snapshots = db.execute(f"SELECT source_id, COUNT(*) FROM {export.table} GROUP BY source_id").fetchall()
+        if snapshots:
+            for source_id, count in snapshots:
+                print(f"Already present: {export.table}, {count:,} rows (source {source_id}).", flush=True)
+            return None
+
+    print(f"Checking the archive and temporary uploads for {export.title}...", flush=True)
+    matches = {}
+    # Prefer original archived filenames. Never remove or move an active transfer's temporary file.
+    for path in sorted(archive.glob("*/*"), key=lambda p: (p.suffix == ".part", p.name)):
+        if (not re.fullmatch(r"[0-9a-f]{64}", path.parent.name)
+                or path.suffix.lower() not in {".csv", ".part"}):
+            continue
+        try:
+            raw = path.read_bytes()
+        except FileNotFoundError:
+            continue  # The original upload can be renamed while we're looking.
+        digest = hashlib.sha256(raw).hexdigest()
+        if digest != path.parent.name:
+            if path.suffix == ".part":
+                print(f"Temporary upload ({len(raw):,} bytes) has not reached its expected checksum.", flush=True)
+            continue
+        try:
+            kind, _, _ = parse(path, raw)
+        except (ValueError, csv.Error) as exc:
+            print(f"Skipping {path.name}: {exc}", flush=True)
+            continue
+        if kind == export:
+            matches.setdefault(digest, (path, raw))
+
+    if not matches:
+        raise ValueError(f"No checksum-verified upload for {export.title} found on this VM. "
+                         "If the transfer is active, let it finish and rerun this command.")
+    if len(matches) > 1:
+        raise ValueError("Found multiple snapshots. Select the intended CSV with the Windows transfer helper.")
+    path, raw = next(iter(matches.values()))
+    if path.suffix == ".part":
+        # Write the verified bytes under a separately staged filename for atomic publication.
+        path = path.with_name(export.slug + ".csv")
+        tmp = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+        staged = Path(tmp.name)
+        try:
+            with tmp:
+                tmp.write(raw)
+            staged.replace(path)
+        finally:
+            staged.unlink(missing_ok=True)
+    print(f"Checksum verified. Importing {path.name} into SQLite...", flush=True)
+    return path
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("files", nargs="+", type=Path)
+    parser.add_argument("files", nargs="*", type=Path)
+    parser.add_argument("--resume", choices=[export.slug for export in EXPORTS],
+                        help="check an existing import or recover a verified upload from the VM archive")
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
     args = parser.parse_args()
+    if bool(args.files) == bool(args.resume):
+        parser.error("supply CSV files or one --resume table")
     with closing(sqlite3.connect(args.db.resolve().as_uri() + "?mode=rw", uri=True, timeout=60)) as db, db:
         db.execute("PRAGMA foreign_keys=ON")
+        if args.resume:
+            print(f"Checking {args.db.resolve()}...", flush=True)
+            export = next(export for export in EXPORTS if export.slug == args.resume)
+            path = resume_export(db, export, args.db.parent / "raw" / "constitution")
+            if path is None:
+                return
+            args.files = [path]
         db.execute("BEGIN IMMEDIATE")
         reports = [import_file(db, path) for path in args.files]
         if db.execute("PRAGMA foreign_key_check").fetchone():

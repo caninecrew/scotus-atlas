@@ -73,8 +73,10 @@ function Send-Export($File, [string]$Folder) {
     ssh scotus-atlas "mkdir -p -- '$Folder'"
     if ($LASTEXITCODE -ne 0) { throw 'Could not create the VM archive directory.' }
     try {
+        Write-Host "Uploading $($File.Name) to scotus-atlas..."
         scp $File.Path "scotus-atlas:$part"
         if ($LASTEXITCODE -ne 0) { throw "Transfer failed for $($File.Name)." }
+        Write-Host "Upload command finished. Checking SHA-256 on the VM..."
         ssh scotus-atlas "echo '$($File.Hash)  $part' | sha256sum -c - --status && mv -f -- '$part' '$Folder/$($File.Name)'"
         if ($LASTEXITCODE -ne 0) { throw "VM checksum or archive failed for $($File.Name)." }
     } finally {
@@ -113,7 +115,8 @@ if ($IncludeCongress -or $CongressOnly -or $CongressFiles) {
             Send-Export $file $folder
             $archived += "'$folder/$name'"
         }
-        ssh scotus-atlas "python3 '$project/scripts/import_constitution.py' -- $($archived -join ' ')"
+        Write-Host "Archived the selected CSVs. Starting the Congress import on the VM..."
+        ssh scotus-atlas "python3 -u '$project/scripts/import_constitution.py' -- $($archived -join ' ')"
         if ($LASTEXITCODE -ne 0) { throw 'Congress import failed on the VM.' }
     } catch {
         $failures += "Congress: $_"
