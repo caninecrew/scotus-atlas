@@ -259,7 +259,8 @@ function renderGroup(parent, group, entry, names, id, note) {
         for (const [code, vote] of votes) {
             const item = document.createElement("li");
             item.dataset.vote = vote;
-            item.append(element("span", names[code] || "Justice " + code),
+            const profile = "justices.html?id=" + encodeURIComponent(code) + "&term=" + id.slice(0, 4);
+            item.append(names[code] ? link(names[code], profile) : element("span", "Justice " + code),
                 element("small", ballots[vote] || "Vote unavailable"));
             list.append(item);
         }

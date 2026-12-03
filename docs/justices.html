@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#16332d">
+    <title>Justices · SCOTUS Atlas</title>
+    <link rel="stylesheet" href="assets/tabler/tabler.min.css">
+    <link rel="stylesheet" href="assets/atlas.css">
+    <link rel="stylesheet" href="catalog/catalog.css?v=7">
+    <link rel="stylesheet" href="catalog/justices.css">
+    <script defer src="catalog/appointments.js"></script>
+    <script defer src="catalog/justices.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#content">Skip to content</a>
+<div class="page">
+    <header class="navbar atlas-nav">
+        <div class="container-xl nav-inner">
+            <a class="brand" href="index.html" aria-label="SCOTUS Atlas home">SCOTUS <span>Atlas</span></a>
+            <nav aria-label="Main navigation">
+                <a href="index.html">Case library</a>
+                <a href="justices.html" aria-current="page">Justices</a>
+                <a href="presidents.html">Presidents</a>
+                <a class="nav-source" href="https://www.supremecourt.gov/opinions/USReports.aspx">U.S. Reports ↗</a>
+            </nav>
+        </div>
+    </header>
+    <main id="content" class="page-wrapper">
+        <div class="reader-masthead"><div class="container-xl">
+            <a id="back" class="back-link" href="justices.html" hidden>← All justices</a>
+            <h1 id="title">Justices</h1>
+            <p id="intro" class="reader-subtitle">Explore Supreme Court service, appointments and votes since 1789.</p>
+            <div id="tools">
+                <div class="query">
+                    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+                    <input id="q" type="search" aria-label="Search by justice or appointing president" placeholder="Justice or appointing president">
+                </div>
+                <label>Sort by <select id="sort" class="form-select">
+                    <option value="court">Current Court first</option>
+                    <option value="name">Last name A–Z</option>
+                    <option value="new">Newest first</option>
+                    <option value="old">Earliest first</option>
+                </select></label>
+            </div>
+        </div></div>
+        <div class="container-xl reader-body">
+            <noscript>Enable JavaScript to view the directory or open the official roster below.</noscript>
+            <section id="directory" aria-label="Justice directory" hidden>
+                <div id="groups" role="group" aria-label="Filter justices"></div>
+                <p id="message" role="status"></p>
+                <button class="btn" id="reset" hidden>Clear search and filters</button>
+                <div class="headings" aria-hidden="true"><span>Justice</span><span>Appointed by</span><span>Service</span></div>
+                <ul id="people"></ul>
+            </section>
+            <article id="profile" hidden>
+                <h2>Service on the Court</h2>
+                <div id="service"></div>
+                <div class="term-tools"><h2>Recorded votes</h2>
+                    <label>Court term <select id="term" class="form-select" disabled></select></label>
+                </div>
+                <p id="status" role="status">Loading terms…</p>
+                <ul id="cases"></ul>
+            </article>
+            <div class="sources">
+                <p>Service begins with the judicial oath. The Court marks dates shown with † as uncertain. Each justice appears once, even when they served in two roles.</p>
+                <a href="https://www.supremecourt.gov/about/members_text.aspx">Supreme Court roster ↗</a>
+                · <a href="https://scdb.la.psu.edu/">Supreme Court Database ↗</a>
+            </div>
+        </div>
+    </main>
+    <footer class="atlas-footer"><div class="container-xl footer-inner"><span>SCOTUS Atlas</span><a href="https://github.com/caninecrew/scotus-atlas">Project on GitHub ↗</a></div></footer>
+</div>
+</body>
+</html>
