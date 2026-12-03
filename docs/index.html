@@ -3,10 +3,103 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>SCOTUS Atlas</title>
+    <meta name="theme-color" content="#16332d">
+    <meta name="description" content="Explore Supreme Court cases, opinions, and cited decisions.">
+    <title>Case library · SCOTUS Atlas</title>
+    <link rel="stylesheet" href="assets/tabler/tabler.min.css">
+    <link rel="stylesheet" href="assets/atlas.css">
+    <script defer src="assets/library.js"></script>
 </head>
 <body>
-    <h1>SCOTUS Atlas</h1>
-    <p>Explore the cases, people, and precedents of the U.S. Supreme Court.</p>
+    <a class="skip-link" href="#content">Skip to content</a>
+    <div class="page">
+        <header class="navbar atlas-nav">
+            <div class="container-xl nav-inner">
+                <a class="brand" href="index.html" aria-label="SCOTUS Atlas home">SCOTUS <span>Atlas</span></a>
+                <nav aria-label="Main navigation">
+                    <a class="nav-library" href="index.html" aria-current="page">Case library</a>
+                    <a class="nav-source" href="https://www.supremecourt.gov/opinions/USReports.aspx">U.S. Reports <span aria-hidden="true">↗︎</span></a>
+                </nav>
+            </div>
+        </header>
+        <main id="content" class="page-wrapper">
+            <div class="masthead">
+                <div class="container-xl">
+                    <h1>Case library</h1>
+                    <p>Explore the cases, people, and precedents of the U.S. Supreme Court.</p>
+                </div>
+            </div>
+            <div class="page-body container-xl library-body">
+                <div class="row g-4">
+                    <aside class="col-md-3 library-tools" aria-label="Search and filter cases" id="tools" hidden>
+                        <form id="library-form" role="search">
+                            <label class="form-label" for="query">Search cases</label>
+                            <div class="search-field">
+                                <input class="form-control" id="query" name="q" type="search" placeholder="Name, citation, or topic">
+                            </div>
+                            <label class="form-label term-label" for="term">Court term</label>
+                            <select class="form-select" id="term" name="term">
+                                <option value="">All terms</option>
+                                <option value="2017">October 2017</option>
+                                <option value="2013">October 2013</option>
+                            </select>
+                            <button class="clear-filters" id="clear-filters" type="button" hidden>Clear filters</button>
+                        </form>
+                    </aside>
+                    <section class="col-md" aria-labelledby="results-heading">
+                        <div class="results-bar">
+                            <h2 id="results-heading" aria-live="polite">2 cases</h2>
+                            <span>Newest first</span>
+                        </div>
+                        <div class="row row-cards g-3" id="case-list">
+                        <div class="col-sm-6" data-case data-term="2017" data-keywords="16-402 location tracking warrant digital privacy fourth amendment chief justice john roberts">
+                            <article class="card card-sm case-card">
+                                <a class="case-link" href="cases/carpenter-v-united-states.html" aria-labelledby="title-carpenter">
+                                    <div class="document-window green" aria-hidden="true">
+                                        <img src="assets/reports/carpenter.webp" width="804" height="1177" alt="">
+                                    </div>
+                                    <div class="card-body">
+                                        <p class="case-citation">585 U.S. 296</p>
+                                        <h3 id="title-carpenter">Carpenter v. United States</h3>
+                                        <p class="case-subject">Cell-site location records</p>
+                                        <div class="card-end">
+                                            <time datetime="2018-06-22">June 22, 2018</time>
+                                            <span aria-hidden="true">→</span>
+                                        </div>
+                                    </div>
+                                </a>
+                            </article>
+                        </div>
+                        <div class="col-sm-6" data-case data-term="2013" data-keywords="13-132 cellphone phone arrest warrant digital privacy fourth amendment chief justice john roberts">
+                            <article class="card card-sm case-card">
+                                <a class="case-link" href="cases/riley-v-california.html" aria-labelledby="title-riley">
+                                    <div class="document-window blue" aria-hidden="true">
+                                        <img src="assets/reports/riley.webp" width="804" height="1177" alt="">
+                                    </div>
+                                    <div class="card-body">
+                                        <p class="case-citation">573 U.S. 373</p>
+                                        <h3 id="title-riley">Riley v. California</h3>
+                                        <p class="case-subject">Cell phone searches after arrest</p>
+                                        <div class="card-end">
+                                            <time datetime="2014-06-25">June 25, 2014</time>
+                                            <span aria-hidden="true">→</span>
+                                        </div>
+                                    </div>
+                                </a>
+                            </article>
+                        </div>
+                        </div>
+                        <p class="no-results" id="no-results" hidden>No cases match your search. Try another name, citation, or term.</p>
+                    </section>
+                </div>
+            </div>
+        </main>
+        <footer class="atlas-footer">
+            <div class="container-xl footer-inner">
+                <span>SCOTUS Atlas</span>
+                <a href="https://github.com/caninecrew/scotus-atlas">Project on GitHub <span aria-hidden="true">↗︎</span></a>
+            </div>
+        </footer>
+    </div>
 </body>
 </html>
