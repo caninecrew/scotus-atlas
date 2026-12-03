@@ -1,0 +1,119 @@
+scdb_justice_id,scdb_name,fjc_nid,fjc_name,scdb_service_start
+1,JJay,1382771,"Jay, John",1789-10-19
+2,JRutledge1,1387271,"Rutledge, John",1790-02-15
+3,WCushing,1379701,"Cushing, William",1790-02-02
+4,JWilson,1389896,"Wilson, James",1789-10-05
+5,JBlair,1377911,"Blair, John, Jr.",1790-02-02
+6,JIredell,1382676,"Iredell, James",1790-05-12
+7,TJohnson,1382861,"Johnson, Thomas",1791-09-19
+8,WPaterson,1386141,"Paterson, William",1793-03-11
+9,JRutledge2,1387271,"Rutledge, John",1795-08-12
+10,SChase,1379031,"Chase, Samuel",1796-02-04
+11,OEllsworth,1380476,"Ellsworth, Oliver",1796-03-08
+12,BWashington,1389416,"Washington, Bushrod",1798-11-09
+13,AMoore,1385281,"Moore, Alfred",1800-04-21
+14,JMarshall,1384351,"Marshall, John",1801-02-04
+15,WJohnson,1382871,"Johnson, William, Jr.",1804-05-07
+16,HBLivingston,1383961,"Livingston, Henry Brockholst",1807-01-20
+17,TTodd,1388851,"Todd, Thomas",1807-05-04
+18,GDuvall,1380306,"Duvall, Gabriel",1811-11-23
+19,JStory,1388386,"Story, Joseph",1812-02-03
+20,SThompson,1388776,"Thompson, Smith",1823-09-01
+21,RTrimble,1388941,"Trimble, Robert",1826-06-16
+22,JMcLean,1384821,"McLean, John",1830-01-11
+23,HBaldwin,1377386,"Baldwin, Henry",1830-01-18
+24,JMWayne,1389471,"Wayne, James Moore",1835-01-14
+25,RBTaney,1388556,"Taney, Roger Brooke",1836-03-28
+26,PPBarbour,1377421,"Barbour, Philip Pendleton",1836-05-12
+27,JCatron,1378956,"Catron, John",1837-05-01
+28,JMcKinley,1384766,"McKinley, John",1837-04-22
+29,PVDaniel,1379746,"Daniel, Peter Vivian",1842-01-10
+30,SNelson,1385636,"Nelson, Samuel",1845-02-27
+31,LWoodbury,1390061,"Woodbury, Levi",1845-09-23
+32,RCGrier,1381521,"Grier, Robert Cooper",1846-08-10
+33,BRCurtis,1379691,"Curtis, Benjamin Robbins",1851-10-10
+34,JACampbell,1378771,"Campbell, John Archibald",1853-04-11
+35,NClifford,1379256,"Clifford, Nathan",1858-01-21
+36,NHSwayne,1388486,"Swayne, Noah Haynes",1862-01-27
+37,SFMiller,1385166,"Miller, Samuel Freeman",1862-07-21
+38,DDavis,1379821,"Davis, David",1862-10-17
+39,SJField,1380706,"Field, Stephen Johnson",1863-05-20
+40,SPChase,1379026,"Chase, Salmon Portland",1864-12-15
+41,WStrong,1388411,"Strong, William",1870-03-14
+42,JPBradley,1378156,"Bradley, Joseph P.",1870-03-21
+43,WHunt,1382556,"Hunt, Ward",1873-01-09
+44,MRWaite,1389241,"Waite, Morrison Remick",1874-03-04
+45,JHarlan1,1381826,"Harlan, John Marshall",1877-12-10
+46,WBWoods,1390106,"Woods, William Burnham",1881-01-05
+47,SMatthews,1384456,"Matthews, Stanley",1881-05-17
+48,HGray,1381461,"Gray, Horace",1882-01-09
+49,SBlatchford,1377926,"Blatchford, Samuel M.",1882-04-03
+50,LQLamar,1383581,"Lamar, Lucius Quintus Cincinnatus",1888-01-18
+51,MWFuller,1380971,"Fuller, Melville Weston",1888-10-08
+52,DJBrewer,1378221,"Brewer, David Josiah",1890-01-06
+53,HBBrown,1378386,"Brown, Henry Billings",1891-01-05
+54,GShiras,1387781,"Shiras, George, Jr.",1892-10-10
+55,HEJackson,1382711,"Jackson, Howell Edmunds",1893-03-04
+56,EDEWhite,1389696,"White, Edward Douglass",1894-03-12
+57,RWPeckham,1386206,"Peckham, Rufus Wheeler",1896-01-06
+58,JMcKenna,1384746,"McKenna, Joseph",1898-01-26
+59,OWHolmes,1382341,"Holmes, Oliver Wendell, Jr.",1902-08-11
+60,WRDay,1379896,"Day, William Rufus",1903-03-02
+61,WHMoody,1385276,"Moody, William Henry",1906-12-17
+62,HHLurton,1384126,"Lurton, Horace Harmon",1910-01-03
+63,CEHughes1,1382496,"Hughes, Charles Evans",1910-10-10
+64,WVanDevanter,1389071,"Van Devanter, Willis",1911-01-03
+65,JRLamar,1383576,"Lamar, Joseph Rucker",1911-01-03
+66,MPitney,1386361,"Pitney, Mahlon",1912-03-18
+67,JCMcReynolds,1384926,"McReynolds, James Clark",1914-10-12
+68,LDBrandeis,1378171,"Brandeis, Louis Dembitz",1916-06-05
+69,JHClarke,1379186,"Clarke, John Hessin",1916-10-09
+70,WHTaft,1388531,"Taft, William Howard",1921-07-11
+71,GSutherland,1388456,"Sutherland, George",1922-10-02
+72,PButler,1378641,"Butler, Pierce",1923-01-02
+73,ETSanford,1387371,"Sanford, Edward Terry",1923-02-19
+74,HFStone,1388371,"Stone, Harlan Fiske",1925-03-02
+75,CEHughes2,1382496,"Hughes, Charles Evans",1930-02-24
+76,OJRoberts,1387006,"Roberts, Owen Josephus",1930-06-02
+77,BNCardozo,1378836,"Cardozo, Benjamin Nathan",1932-03-14
+78,HLBlack,1377871,"Black, Hugo Lafayette",1937-08-19
+79,SFReed,1386811,"Reed, Stanley Forman",1938-01-31
+80,FFrankfurter,1380901,"Frankfurter, Felix",1939-01-30
+81,WODouglas,1380151,"Douglas, William Orville",1939-04-17
+82,FMurphy,1385526,"Murphy, Frank",1940-02-05
+83,JFByrnes,1378676,"Byrnes, James Francis",1941-07-08
+84,RHJackson,1382731,"Jackson, Robert Houghwout",1941-07-11
+85,WBRutledge,1387276,"Rutledge, Wiley Blount",1943-02-15
+86,HHBurton,1378621,"Burton, Harold Hitz",1945-10-01
+87,FMVinson,1389186,"Vinson, Frederick Moore",1946-06-24
+88,TCClark,1379176,"Clark, Tom C.",1949-08-24
+89,SMinton,1385206,"Minton, Sherman",1949-10-12
+90,EWarren,1389396,"Warren, Earl",1953-10-05
+91,JHarlan2,1381831,"Harlan, John Marshall",1955-03-28
+92,WJBrennan,1378211,"Brennan, William Joseph, Jr.",1956-10-16
+93,CEWhittaker,1389716,"Whittaker, Charles Evans",1957-03-25
+94,PStewart,1388346,"Stewart, Potter",1958-10-14
+95,BRWhite,1389691,"White, Byron Raymond",1962-04-16
+96,AJGoldberg,1381321,"Goldberg, Arthur Joseph",1962-10-01
+97,AFortas,1380861,"Fortas, Abe",1965-10-04
+98,TMarshall,1384366,"Marshall, Thurgood",1967-10-02
+99,WEBurger,1378561,"Burger, Warren Earl",1969-06-23
+100,HABlackmun,1377901,"Blackmun, Harry Andrew",1970-06-09
+101,LFPowell,1386536,"Powell, Lewis Franklin, Jr.",1972-01-07
+102,WHRehnquist,1386831,"Rehnquist, William Hubbs",1972-01-07
+103,JPStevens,1388326,"Stevens, John Paul",1975-12-19
+104,SDOConnor,1385891,"O'Connor, Sandra Day",1981-09-25
+105,AScalia,1387421,"Scalia, Antonin",1986-09-26
+106,AMKennedy,1383211,"Kennedy, Anthony McLeod",1988-02-18
+107,DHSouter,1388096,"Souter, David Hackett",1990-10-09
+108,CThomas,1388686,"Thomas, Clarence",1991-10-23
+109,RBGinsburg,1381271,"Ginsburg, Ruth Bader",1993-08-10
+110,SGBreyer,1378241,"Breyer, Stephen Gerald",1994-08-03
+111,JGRoberts,1391841,"Roberts, John Glover, Jr.",2005-09-29
+112,SAAlito,1377101,"Alito, Samuel A., Jr.",2006-01-31
+113,SSotomayor,1388091,"Sotomayor, Sonia",2009-08-08
+114,EKagan,1393281,"Kagan, Elena",2010-08-07
+115,NMGorsuch,1392461,"Gorsuch, Neil M.",2017-04-08
+116,BMKavanaugh,1392406,"Kavanaugh, Brett M.",2018-10-06
+117,ACBarrett,3979311,"Barrett, Amy Coney",2020-10-27
+118,KBJackson,1394151,"Jackson, Ketanji Brown",2022-06-30
