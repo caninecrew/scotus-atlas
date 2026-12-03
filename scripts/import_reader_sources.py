@@ -3,6 +3,7 @@ import argparse
 from collections import Counter, defaultdict
 from contextlib import closing, contextmanager
 import csv
+import hashlib
 import fcntl
 from datetime import date
 import json
@@ -14,7 +15,7 @@ from tempfile import TemporaryDirectory
 from typing import NamedTuple
 from urllib.parse import urlsplit
 
-from stage_oyez_summaries import PLAYER, SNAPSHOT_SHA256, SNAPSHOT_URL, norm_docket, strict_title, titles_agree
+from stage_oyez_summaries import DECISION_DESCRIPTION, PLAYER, SNAPSHOT_SHA256, SNAPSHOT_URL, norm_docket, strict_title, title_words, titles_agree
 
 
 TABLE = "case_reader_sources"
@@ -89,6 +90,104 @@ def catalog(db):
     return Catalog(cases, owners, official, decisions, audio)
 
 
+def named_sides(name):
+    """Preserve caption order; normalize common legal forms and spelling variants only."""
+    parts = re.split(r"\s+v(?:s)?\.?\s+", name or "", flags=re.I)
+    if len(parts) != 2:
+        return None
+    forms = {"corp": "corporation", "inc": "incorporated", "co": "company", "assn": "association",
+             "dept": "department", "bd": "board", "comm": "commission", "intl": "international"}
+    result = []
+    for part in parts:
+        for pattern, expansion in ((r"\bF\.?C\.?C\.?\b","Federal Communications Commission"),
+                                   (r"\bI\.?R\.?S\.?\b","Internal Revenue Service"),
+                                   (r"\bF\.?D\.?I\.?C\.?\b", "Federal Deposit Insurance Corporation")):
+            part = re.sub(pattern, expansion, part)
+        part = re.sub(r"\bint['’]l\b","international",part,flags=re.I)
+        part = re.sub(r"\bL\.\s*P\.","LP",part,flags=re.I)
+        part = re.sub(r"\bL\.\s*L\.\s*C\.","LLC",part,flags=re.I)
+        part = re.sub(r"\bU\.\s*S\.","United States",part,flags=re.I)
+        part = re.sub(r"\bet\s+al\.?\b", "", part, flags=re.I).replace("&", " and ")
+        part = re.sub(r"\bU\.\s*S\.(?=\s|$)", "United States", part, flags=re.I)
+        part = re.sub(r"\bL\.\s*P\.(?=\s|$)", "LP", part, flags=re.I)
+        part = re.sub(r"\bAss['’]n\b", "Association", part, flags=re.I)
+        words = [forms.get(w,w) for w in title_words(part) if w != "the"]
+        if not words:
+            return None
+        result.append(words)
+    return result
+
+
+def same_ordered_parties(atlas, source):
+    left, right = named_sides(atlas), named_sides(source)
+    if not left or not right:
+        return False
+    for a, b in zip(left, right):
+        short, long = sorted((a,b), key=len)
+        if short == long:
+            continue
+        if short in (["state"], ["states"], ["board"], ["commission"], ["company"], ["corporation"]):
+            return False
+        if f" {' '.join(short)} " not in f" {' '.join(long)} ":
+            return False
+    return True
+
+
+def verify_decision_event(row, case, catalog_data):
+    """A dated argument is only corroboration for a separately identified decided case."""
+    key = case.decided, norm_docket(case.docket)
+    if (not key[1] or catalog_data.decisions[key] != {case.id} or
+            not same_ordered_parties(case.name, row["case_name"])):
+        raise ValueError("missing unique decision date, docket and ordered caption")
+    source_doc = row["source_id"]
+    api = "https://api.oyez.org" + urlsplit(row["source_url"]).path
+    if (row.get("decision_event_url") != api or row.get("decision_event") != "Decided"
+            or row.get("oyez_event_owner_ids") != [source_doc]):
+        raise ValueError("missing unique Oyez decision-event evidence")
+    present = {c for _,c,_ in catalog_data.official.get(case.id, set())}
+    if case.citation:
+        present.add(case.citation)
+    matched = citation(row["citation"])
+    court = row["match_method"] == "court_opinions_index_decision"
+    if bool(row["citation"]) != bool(matched) or (present or not court) and present != ({matched} if matched else set()):
+        raise ValueError("reported citation conflicts with Atlas/official metadata")
+    if matched and (catalog_data.owners.get(matched,set()) - {case.id} or (not court and not present)):
+        raise ValueError("ambiguous U.S. Reports citation for decision event")
+    source_cite = (str(row["oyez_volume"] or ""), str(row["oyez_page"] or ""))
+    if matched and any(piece and piece != str(num) for piece,num in zip(source_cite, matched)):
+        raise ValueError("partial Oyez citation conflicts with reported citation")
+    method = row["match_method"]
+    if court:
+        html = row.get("court_index_url","")
+        pdf = row.get("court_opinion_url","")
+        term = row["case_id"][:4]
+        if (row.get("court_decided") != case.decided or norm_docket(row.get("court_docket")) != key[1]
+                or not same_ordered_parties(row["case_name"], row.get("court_caption"))
+                or html != "https://www.supremecourt.gov/opinions/slipopinion/" + term[2:]
+                or not re.fullmatch(r"https://www\.supremecourt\.gov/opinions/[\w./%-]+\.pdf(?:#page=[1-9]\d*)?",pdf,re.I)
+                or "/../" in pdf or not re.fullmatch(r"[a-f0-9]{64}",row.get("court_index_sha256",""))
+                or row["citation"] != row.get("court_citation")
+                or not row.get("court_opinion_row_sha256")):
+            raise ValueError("invalid official Court opinion table evidence")
+        official_fields = [row[k] for k in ("court_index_url","court_decided","court_docket","court_caption",
+                                             "court_citation","court_opinion_url")]
+        digest = hashlib.sha256(json.dumps(official_fields,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
+        if digest != row["court_opinion_row_sha256"]:
+            raise ValueError("official Court opinion row fingerprint differs")
+    elif method == "oyez_linked_report_decision":
+        if not matched or row.get("oyez_linked_report_url") != (
+                f"https://supreme.justia.com/cases/federal/us/{matched[0]}/{matched[1]}/"):
+            raise ValueError("Oyez outbound reported-decision URL differs from Atlas")
+    else:
+        audio = str(row.get("audio_id", ""))
+        day = row.get("argument_date")
+        if (not audio.isdecimal() or not day or day > case.decided
+                or row.get("audio_url") != "https://api.oyez.org/case_media/oral_argument_audio/" + audio
+                or row.get("oyez_audio_owner_ids") != [source_doc]
+                or catalog_data.audio.get(audio) != {(case.id, day)}):
+            raise ValueError("Oyez argument ID or date is absent, shared or conflicts with Atlas")
+
+
 def verify(kind, row, catalog_data):
     cases, owners, official = catalog_data.cases, catalog_data.owners, catalog_data.official
     key = row["case_id"]
@@ -99,7 +198,9 @@ def verify(kind, row, catalog_data):
     if day.isoformat() != row["decision_date"]:
         raise ValueError("decision date must use YYYY-MM-DD")
     cite = citation(row["citation"])
-    if not cite or owners.get(cite) != {case.id}:
+    expanded_event = kind == "oyez" and row.get("match_method") in {
+        "oyez_linked_report_decision", "oyez_dated_decision_and_audio", "court_opinions_index_decision"}
+    if not expanded_event and (not cite or owners.get(cite) != {case.id}):
         raise ValueError("U.S. Reports citation is missing, ambiguous or belongs to another case")
     url = row["source_url"]
     number = row["source_id"]
@@ -116,7 +217,11 @@ def verify(kind, row, catalog_data):
             raise ValueError("primary docket differs from Atlas")
         if not all(isinstance(row.get(k), str) for k in TEXT_FIELDS):
             raise ValueError("invalid Oyez text fields")
-        if not row["conclusion"].strip() or not titles_agree(case.name, row["case_name"]):
+        overview_only = (row.get("text_basis") == "source_decision_overview" and
+                         DECISION_DESCRIPTION.match(row["summary"]) and
+                         row["summary"].strip().endswith(".") and "?" not in row["summary"])
+        if not (row["conclusion"].strip() or overview_only) or not (titles_agree(case.name, row["case_name"])
+                or expanded_event and same_ordered_parties(case.name, row["case_name"])):
             raise ValueError("missing Oyez conclusion or mismatched caption")
         if not re.fullmatch(r"[a-f0-9]{64}", row["source_text_sha256"]):
             raise ValueError("missing Oyez source text fingerprint")
@@ -127,7 +232,9 @@ def verify(kind, row, catalog_data):
             raise ValueError("unrecognized source for Oyez text")
         method = row["match_method"]
         source_cite = (str(row["oyez_volume"] or ""), str(row["oyez_page"] or ""))
-        if method == "oyez_citation":
+        if expanded_event:
+            verify_decision_event(row, case, catalog_data)
+        elif method == "oyez_citation":
             if source_cite != tuple(map(str, cite)):
                 raise ValueError("Oyez reporter volume or page conflicts with the matched citation")
         elif method == "official_citation_and_audio":

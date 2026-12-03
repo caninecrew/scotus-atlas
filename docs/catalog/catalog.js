@@ -660,7 +660,7 @@ async function readCase(id) {
     renderDetails(article, id, entry, data);
     article.hidden = false;
     byId("status").hidden = true;
-    import("./case-summaries.js").then(module => module.showCatalogSources(article, id, Boolean(entry.summary?.text)))
+    import("./case-summaries.js?v=2").then(module => module.showCatalogSources(article, id, Boolean(entry.summary?.text), entry, data.sources[entry.release]))
         .catch(error => console.warn("Could not load supplementary case sources.", error));
 }
 
