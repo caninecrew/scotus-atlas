@@ -5,5 +5,34 @@
 .case-rows li { padding: .85rem 0; border-top: 1px solid var(--rule); }
 .case-rows a { font-family: var(--serif); font-size: 1.25rem; }
 .case-rows small { display: block; color: var(--muted); margin-top: .25rem; }
-#detail { max-width: 53rem; overflow-wrap: anywhere; }
-#detail h2 { margin: 1.6rem 0 .6rem; font-size: 1.2rem; }
+
+.reader-masthead .record-title { max-width: 42ch; font-size: clamp(1.8rem, 3.5vw, 2.8rem); overflow-wrap: anywhere; }
+#detail { overflow-wrap: anywhere; }
+#detail h2 { margin: 1.55rem 0 .8rem; color: var(--forest); font: 500 1.55rem/1.2 var(--serif); }
+#detail .record-choice { display: block; max-width: 38rem; font-weight: 600; }
+#detail select { margin-top: .4rem; }
+#detail dl { display: grid; margin: 0; grid-template-columns: 1fr; gap: 0; }
+#detail dd { margin: .15rem 0 0; }
+#detail .verdict { display: flex; flex-wrap: wrap; padding: 1.2rem 1.4rem; gap: 1rem 2rem;
+    background: #e9efe8; border-left: 4px solid var(--forest); }
+#detail .verdict div { flex: 1 1 10rem; }
+#detail .verdict dd { font: 500 1.3rem/1.25 var(--serif); color: var(--forest); }
+.record-choice + div .verdict { margin-top: 1.25rem !important; }
+.case-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: 0 3rem; }
+#detail .history div, .ballots li { display: flex; justify-content: space-between; gap: 1rem;
+    align-items: baseline; padding: .65rem 0; border-top: 1px solid var(--rule); }
+#detail .history dt { flex: 0 0 34%; }
+#detail .history dd, .ballots small { text-align: right; margin: 0; }
+.ballots { list-style: none; margin: 0; padding: 0; }
+.ballots small { color: #225942; font-weight: 600; }
+.ballots li:is([data-vote="2"], [data-vote="6"], [data-vote="7"]) small { color: #8b412a; }
+#detail .references, #detail details { margin-top: 1.45rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+#detail p { margin: .6rem 0; }
+#detail details { color: var(--muted); font-size: .9rem; }
+#detail summary { cursor: pointer; color: var(--forest); font-weight: 600; }
+@media (max-width: 540px) {
+    #detail .verdict { padding: 1rem; gap: .85rem; }
+    #detail .verdict div { flex-basis: 45%; }
+    #detail .verdict dd { font-size: 1.12rem; }
+    .ballots small { max-width: 48%; }
+}
