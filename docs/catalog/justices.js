@@ -42,7 +42,7 @@ for (const president of presidents) {
         const id = personId(code);
         if (!people.has(id)) people.set(id, {id, name, roster, seats: []});
         const from = start.replace(" †", "");
-        people.get(id).seats.push({role, start, end, code, state, president: president.name,
+        people.get(id).seats.push({role, start, end, code, state, president: president.name, party: president.party,
             from: Date.parse(from), until: end === "present" ? Infinity : Date.parse(end)});
     }
 }
@@ -111,7 +111,11 @@ function directory() {
                 dates.append(el("span", firstYear === lastYear ? firstYear : firstYear + "–" + lastYear));
             }
             const appointing = el("span", "");
-            for (const p of new Set(j.seats.map(s => s.president))) appointing.append(el("span", p));
+            for (const [president, party] of new Map(j.seats.map(s => [s.president, s.party]))) {
+                const line = el("span", president);
+                line.append(el("small", party.label));
+                appointing.append(line);
+            }
             const arrow = el("span", "→");
             arrow.setAttribute("aria-hidden", "true");
             a.append(label, appointing, dates, arrow);
@@ -162,7 +166,8 @@ async function profile(j) {
     for (const s of j.seats) {
         const block = el("section", "");
         const appointment = el("p", "Appointed by ");
-        appointment.append(link(s.president, "presidents.html?q=" + encodeURIComponent(s.president)));
+        appointment.append(link(s.president, "presidents.html?q=" + encodeURIComponent(s.president)),
+            " · ", link(s.party.label, "presidents.html?party=" + s.party.key));
         block.append(el("h3", s.role), el("p", s.start + " – " + s.end), appointment,
             el("p", "Appointed from " + s.state));
         byId("service").append(block);

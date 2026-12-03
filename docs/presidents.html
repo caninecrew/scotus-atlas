@@ -7,10 +7,12 @@
     <title>Presidents · SCOTUS Atlas</title>
     <link rel="stylesheet" href="assets/tabler/tabler.min.css">
     <link rel="stylesheet" href="assets/atlas.css">
-    <link rel="stylesheet" href="catalog/catalog.css?v=7">
-    <link rel="stylesheet" href="catalog/presidents.css">
+    <link rel="stylesheet" href="catalog/catalog.css?v=9">
+    <link rel="stylesheet" href="catalog/presidents.css?v=2">
     <script defer src="catalog/appointments.js"></script>
-    <script defer src="catalog/presidents.js?v=2"></script>
+    <script defer src="catalog/parties.js?v=1"></script>
+    <script defer src="catalog/portraits.js?v=1"></script>
+    <script defer src="catalog/presidents.js?v=3"></script>
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to content</a>
@@ -29,12 +31,15 @@
     <main id="content" class="page-wrapper">
         <div class="reader-masthead"><div class="container-xl">
             <h1>Presidents</h1>
-            <p class="reader-subtitle">Explore Supreme Court appointments by president since 1789.</p>
+            <p class="reader-subtitle">Compare Supreme Court appointments by president and political party since 1789.</p>
             <div class="tools">
                 <div class="query">
                     <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
                     <input id="q" type="search" aria-label="Search presidents or justices" placeholder="Search presidents or justices">
                 </div>
+                <label>Party <select id="party" class="form-select">
+                    <option value="">All parties</option>
+                </select></label>
                 <label>Sort by <select id="sort" class="form-select">
                     <option value="recent">Most recent first</option>
                     <option value="first">Earliest first</option>
@@ -44,12 +49,23 @@
         </div></div>
         <div class="container-xl reader-body">
             <noscript>Enable JavaScript to explore appointments or use the official roster below.</noscript>
-            <div class="summary"><p role="status" id="total"></p><button id="expand" type="button">Expand all</button></div>
+            <div class="summary"><p role="status" id="total"></p>
+                <button id="reset" type="button" hidden>Clear filters</button>
+                <button id="expand" type="button">Expand all</button>
+            </div>
             <div id="list"></div>
-            <button id="reset" type="button" hidden>Clear search</button>
             <section class="notes">
+                <h2>How to read party labels</h2>
+                <p>Party refers to the appointing president. It does not describe a justice’s politics or predict how a justice voted.
+                Each president appears in one group. Expand a row for historical notes on changes in affiliation and coalition tickets.</p>
+                <p>See the <a href="https://www.presidentsusa.net/partyofpresidents.html">presidential party list</a>,
+                <a href="https://history.house.gov/people/other-office/member-president/">House historian’s classifications</a>
+                and <a href="https://www.senate.gov/about/parties-leadership/overview.htm">Senate history of political parties</a>.
+                Atlas groups Washington and Tyler under No party and Andrew Johnson under Democratic. Their rows explain why.</p>
                 <h2>How appointments are counted</h2>
                 <p>Each entry represents a justice who took office. A separate appointment as Chief Justice counts again.
+                The justice count includes each person once in the results. A matching president shows all appointments.
+                When only a justice’s name matches, the totals include just the matching appointments.
                 Nonconsecutive presidencies are grouped together. Dates show service in each role, starting with the judicial oath.
                 The Court flags dates marked † as uncertain.</p>
                 <p>Sources · <a href="https://www.supremecourt.gov/about/members_text.aspx">Supreme Court roster</a>
